@@ -1,0 +1,16 @@
+emergency_type,age,heart_rate,blood_pressure_systolic,distance_km,severity
+cardiac_issue,65,110,160,15.2,Critical
+accident,28,95,130,8.5,Moderate
+medical_emergency,72,80,110,22.1,Mild
+fire,45,120,140,5.3,Moderate
+cardiac_issue,80,130,175,10.1,Critical
+accident,19,100,120,2.5,Mild
+medical_emergency,58,90,125,14.0,Moderate
+accident,50,115,150,18.5,Critical
+medical_emergency,67,70,100,7.0,Mild
+cardiac_issue,55,100,145,11.2,Moderate
+accident,33,105,135,13.8,Moderate
+fire,30,110,130,4.1,Mild
+cardiac_issue,75,125,165,9.5,Critical
+medical_emergency,81,85,115,19.3,Moderate
+accident,42,90,120,6.7,Mild

@@ -1,0 +1,10 @@
+receiver_blood_type,receiver_age,receiver_gender,donor_blood_type,donor_age,donor_gender,organ_type,location_distance,is_compatible
+A+,45,Male,O-,30,Female,Kidney,50,1
+O-,60,Female,A+,55,Male,Kidney,200,0
+AB+,52,Male,AB+,49,Male,Liver,15,1
+B+,30,Female,B+,28,Female,Blood,5,1
+A-,70,Male,O+,65,Female,Heart,120,0
+O+,44,Male,O-,41,Male,Lung,75,1
+A+,58,Female,A-,55,Female,Kidney,25,1
+B-,25,Male,O-,30,Male,Blood,300,1
+AB-,65,Female,A+,60,Male,Liver,450,0

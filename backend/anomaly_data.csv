@@ -1,0 +1,19 @@
+region,daily_emergency_count,hospital_admissions,disease_reports
+Central City,50,20,30
+Central City,55,22,35
+Central City,48,21,28
+Central City,60,25,40
+North Sector,30,10,15
+North Sector,35,12,18
+North Sector,32,11,16
+South Suburbs,20,8,10
+South Suburbs,25,10,12
+South Suburbs,22,9,11
+Central City,52,23,33
+North Sector,33,11,17
+South Suburbs,24,10,13
+Central City,58,24,38
+North Sector,30,10,20
+South Suburbs,21,9,12
+Central City,900,500,300
+North Sector,45,450,500

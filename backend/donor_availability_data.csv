@@ -1,0 +1,21 @@
+region,month,resource_type,donation_frequency,hospital_stock_level,future_availability_score
+Central City,1,Blood O+,150,80,90
+Central City,2,Blood O+,120,65,75
+Central City,3,Blood O+,130,50,60
+Central City,4,Blood O+,140,70,80
+North Sector,1,Blood O+,80,50,45
+North Sector,2,Blood O+,70,40,35
+North Sector,3,Blood O+,90,60,55
+North Sector,4,Blood O+,85,55,50
+Central City,1,Kidney,10,90,85
+Central City,2,Kidney,8,85,70
+Central City,3,Kidney,12,80,75
+Central City,4,Kidney,11,90,90
+North Sector,1,Kidney,5,60,50
+North Sector,2,Kidney,3,50,30
+North Sector,3,Kidney,6,55,45
+North Sector,4,Kidney,4,60,55
+South Suburbs,1,Blood A+,200,90,95
+South Suburbs,2,Blood A+,180,70,80
+South Suburbs,3,Blood A+,210,85,90
+South Suburbs,4,Blood A+,190,75,85

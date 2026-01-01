@@ -1,0 +1,21 @@
+emergency_type,region,population_density,avg_response_time_min,severity
+accident,Central City,5500,12.5,Critical
+cardiac_issue,Central City,6000,10.2,Critical
+fire,North Sector,2500,18.0,Moderate
+medical_emergency,South Suburbs,1500,22.5,Minor
+accident,North Sector,3000,15.0,Moderate
+cardiac_issue,South Suburbs,1200,20.0,Moderate
+fire,Central City,5800,8.0,Critical
+medical_emergency,North Sector,2800,16.2,Minor
+accident,South Suburbs,1800,25.0,Minor
+cardiac_issue,North Sector,2600,14.0,Moderate
+fire,South Suburbs,1300,28.0,Minor
+medical_emergency,Central City,5200,11.5,Critical
+accident,Central City,6200,9.0,Critical
+cardiac_issue,North Sector,3100,17.5,Moderate
+fire,Central City,4800,10.0,Critical
+accident,North Sector,2900,16.0,Moderate
+medical_emergency,South Suburbs,1600,24.0,Minor
+cardiac_issue,Central City,5300,11.0,Critical
+fire,North Sector,3200,19.0,Moderate
+accident,South Suburbs,1400,26.5,Minor

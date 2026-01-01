@@ -1,0 +1,16 @@
+age,bmi,heart_rate,blood_pressure,diagnosis,treatment_type,recovered,stay_duration_days
+68,31.5,105,155,cardiac_issue,Surgery,0,12
+45,24.2,70,120,accident,Physical_Therapy,1,7
+72,29.8,90,160,stroke,ICU_Monitoring,0,18
+31,22.1,65,110,infection,Medication,1,4
+55,30.0,85,140,sepsis,ICU_Monitoring,1,10
+62,27.5,78,130,cardiac_issue,Medication,1,8
+29,23.0,88,115,accident,Surgery,1,6
+80,26.1,95,150,respiratory_failure,ICU_Monitoring,0,15
+51,33.0,100,145,sepsis,ICU_Monitoring,0,11
+44,25.0,72,125,infection,Medication,1,5
+76,28.9,88,155,stroke,Physical_Therapy,1,14
+59,29.1,92,140,cardiac_issue,Surgery,1,9
+38,26.3,80,120,accident,Standard_Care,1,3
+66,30.5,105,160,sepsis,ICU_Monitoring,0,16
+71,27.8,82,135,respiratory_failure,Medication,1,10

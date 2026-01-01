@@ -1,0 +1,16 @@
+hour,start_region,end_region,traffic_multiplier
+8,North Sector,Central City General,2.5
+12,North Sector,Central City General,1.8
+17,North Sector,Central City General,3.0
+8,South Suburbs,Mercy West,2.2
+12,South Suburbs,Mercy West,1.5
+17,South Suburbs,Mercy West,2.8
+8,Downtown,St. Jude Hospital,2.8
+12,Downtown,St. Jude Hospital,2.0
+17,Downtown,St. Jude Hospital,3.5
+2,North Sector,Central City General,1.1
+2,South Suburbs,Mercy West,1.0
+2,Downtown,St. Jude Hospital,1.2
+9,North Sector,Central City General,2.7
+14,South Suburbs,Mercy West,1.6
+18,Downtown,St. Jude Hospital,3.8

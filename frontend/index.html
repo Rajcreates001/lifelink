@@ -1,0 +1,2492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeLink - Connecting Lives, Saving Lives</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        html { scroll-behavior: smooth; }
+        .gradient-background-universal { background: linear-gradient(-45deg, #ffffff, #e0f2fe, #d8b4fe, #a5f3fc); background-size: 400% 400%; animation: gradientShift 20s ease infinite; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideInUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes zoomIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        @keyframes gradientShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+        @keyframes subtlePulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 5px transparent; } 50% { transform: scale(1.03); box-shadow: 0 0 25px rgba(14, 165, 233, 0.4); } }
+        .animate-fade-in { animation: fadeIn 1s ease-out forwards; }
+        .animate-slide-in-up { animation: slideInUp 0.8s ease-out forwards; }
+        .animate-zoom-in { animation: zoomIn 0.7s ease-out forwards; }
+        .animate-pulse-cta { animation: subtlePulse 3s ease-in-out infinite; }
+        .delay-100 { animation-delay: 100ms; } .delay-200 { animation-delay: 200ms; } .delay-300 { animation-delay: 300ms; } .delay-400 { animation-delay: 400ms; }
+        .input-group { position: relative; }
+        .input-icon { position: absolute; left: 0; top: 0; height: 100%; width: 3rem; display: flex; align-items: center; justify-content: center; color: #9ca3af; transition: color 0.2s ease; }
+        .input-field { padding-left: 3rem; transition: border-color 0.2s ease-in-out, box-shadow 0.2s ease-in-out; width: 100%; border-radius: 0.5rem; border-width: 1px; padding-top: 0.75rem; padding-bottom: 0.75rem; background-color: #f9fafb; border-color: #d1d5db; color: #111827; }
+        .input-field::placeholder { color: #6b7280; }
+        .input-group:focus-within .input-icon { color: #0ea5e9; }
+        .input-field:focus { border-color: #0ea5e9; box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.2); outline: none; }
+        .select-field { background-color: #f9fafb; border-color: #d1d5db; color: #111827; }
+        .table-auto th, .table-auto td { text-align: left; padding: 0.75rem 1rem; border-bottom: 1px solid #e5e7eb; }
+        .table-auto tbody tr:last-child td { border-bottom: 0; }
+        .table-auto thead th { background-color: #f9fafb; }
+        .chart-bar { transition: height 0.5s ease-out; }
+        
+        .map-container {
+            height: 400px;
+            width: 100%;
+            border-radius: 0.75rem;
+            z-index: 10;
+        }
+
+        .hospital-icon {
+            background: white;
+            border: 2px solid #dc2626; /* red-600 */
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            color: #dc2626; /* red-600 */
+            box-shadow: 0 2px 5px rgba(0,0,0,0.4);
+            line-height: 1; 
+        }
+
+        .hotspot-icon {
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: white;
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+        .hotspot-icon-high {
+            background-color: #ef4444; /* red-500 */
+        }
+        .hotspot-icon-medium {
+            background-color: #f97316; /* orange-500 */
+        }
+        .hotspot-icon-low {
+            background-color: #eab308; /* yellow-500 */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        const API_BASE_URL = 'http://localhost:3001';
+        
+        const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+        const ORGAN_TYPES = ['Kidney', 'Liver', 'Heart', 'Lung', 'Pancreas', 'Intestine', 'Blood'];
+        
+        {/* --- NEW: Constants for Patient Outcome --- */}
+        const DIAGNOSIS_TYPES = ['cardiac_issue', 'accident', 'stroke', 'respiratory_failure', 'sepsis', 'infection'];
+        const TREATMENT_TYPES = ['Surgery', 'Medication', 'ICU_Monitoring', 'Physical_Therapy', 'Standard_Care'];
+
+        // --- Auth & Navigation (Unaltered) ---
+        const useAuth = () => { const [user, setUser] = useState(() => JSON.parse(sessionStorage.getItem('lifelink_user'))); const login = (userData) => { sessionStorage.setItem('lifelink_user', JSON.stringify(userData)); setUser(userData); }; const logout = () => { sessionStorage.removeItem('lifelink_user'); setUser(null); }; return { user, login, logout }; };
+        const App = () => { const { user, login, logout } = useAuth(); const [route, setRoute] = useState(window.location.hash || '#/'); useEffect(() => { const handleHashChange = () => setRoute(window.location.hash || '#/'); window.addEventListener('hashchange', handleHashChange); return () => window.removeEventListener('hashchange', handleHashChange); }, []); useEffect(() => { if (user && (route === '#/login' || route === '#/signup' || route === '#/')) window.location.hash = '#/dashboard'; if (!user && route.startsWith('#/dashboard')) window.location.hash = '#/login'; }, [user, route]); const navigate = (path) => { window.location.hash = path; }; const renderPage = () => { if(user) { if (route === '#/dashboard') { switch(user.role) { case 'public': return <PublicDashboard user={user} logout={logout} navigate={navigate} />; case 'hospital': return <HospitalDashboard user={user} logout={logout} navigate={navigate} />; case 'government': return <GovernmentDashboard user={user} logout={logout} navigate={navigate} />; default: navigate('#/login'); return null; } } return <div className="flex h-screen items-center justify-center gradient-background-universal font-bold">Loading Dashboard...</div>; } else { switch (route) { case '#/login': return <LoginPage navigate={navigate} login={login} />; case '#/signup': return <SignUpPage navigate={navigate} />; default: return <LandingPage navigate={navigate} />; } } }; return <div>{renderPage()}</div>; };
+        
+        // --- Auth Pages (Unaltered) ---
+        const Input = ({ name, type, placeholder, icon, value, onChange }) => (<div className="input-group"><span className="input-icon"><i className={`fas ${icon}`}></i></span><input name={name} type={type} placeholder={placeholder} value={value} required className="input-field" onChange={onChange} /></div>);
+        const LandingPage = ({ navigate }) => ( <div className="gradient-background-universal"> <header className="absolute inset-x-0 top-0 z-50"><nav className="flex items-center justify-between p-6 lg:px-8"><div className="flex lg:flex-1"><a href="#" className="text-xl font-bold transition text-slate-800 hover:opacity-80"><i className="fas fa-heart-pulse mr-2 text-sky-500"></i>LifeLink</a></div><div className="hidden lg:flex lg:gap-x-12"><a href="#features" className="text-sm font-semibold leading-6 text-gray-700 transition hover:text-sky-600">Features</a></div><div className="hidden lg:flex lg:flex-1 lg:justify-end"><button onClick={() => navigate('#/login')} className="text-sm font-semibold leading-6 text-gray-700 mr-6 transition hover:text-sky-600">Log in <span aria-hidden="true">&rarr;</span></button><button onClick={() => navigate('#/signup')} className="rounded-md bg-gradient-to-r from-sky-500 to-violet-500 px-4 py-2 text-sm font-semibold text-white shadow-md hover:from-sky-600 hover:to-violet-600 transition-all duration-300 transform hover:scale-105">Sign Up</button></div></nav></header> <main className="isolate"><div id="home" className="relative h-screen flex items-center justify-center"><div className="mx-auto max-w-3xl text-center px-6 z-10"><div className="animate-fade-in"><h1 className="text-4xl font-bold tracking-tight text-gray-900 sm:text-7xl animate-slide-in-up">Connecting Lives, Saving Lives</h1><p className="mt-6 text-lg leading-8 text-gray-700 animate-slide-in-up delay-200">A unified platform for public health emergencies, connecting citizens, hospitals, and government for a safer tomorrow.</p><div className="mt-10 flex items-center justify-center gap-x-6 animate-slide-in-up delay-300"><button onClick={() => navigate('#/signup')} className="rounded-md bg-gradient-to-r from-sky-500 to-violet-500 px-6 py-3 text-base font-semibold text-white shadow-xl hover:from-sky-600 hover:to-violet-600 transition-all duration-300 transform hover:scale-105 animate-pulse-cta">Get Started</button></div></div></div></div><section id="features" className="pb-24 -mt-24"><div className="mx-auto max-w-7xl px-6 lg:px-8"><div className="mt-16 grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-3">{[{ icon: 'fa-triangle-exclamation', title: 'Emergency Alerts', desc: 'Instantly notify the nearest hospital with your location in one click.' },{ icon: 'fa-droplet', title: 'Blood Donation', desc: 'Find available donors or see urgent blood requests in your area.' },{ icon: 'fa-chart-pie', title: 'Health Analytics', desc: 'Empowering government with real-time data to predict and manage outbreaks.' }].map((feature, i) => (<div key={feature.title} className={`bg-white/60 backdrop-blur-xl p-8 rounded-2xl shadow-lg border border-white/50 transform hover:-translate-y-2 transition-transform duration-300 animate-slide-in-up delay-${200 + i * 100}`}><div className="text-sky-500 text-4xl mb-4"><i className={`fas ${feature.icon}`}></i></div><h3 className="text-xl font-semibold text-gray-900">{feature.title}</h3><p className="mt-2 text-gray-700">{feature.desc}</p></div>))}</div></div></section></main> </div> );
+        const AuthPageLayout = ({ title, subtitle, children, navigate }) => (<div className="flex min-h-screen items-center justify-center px-4 py-12 gradient-background-universal"><div className="w-full max-w-md animate-zoom-in"><div className="relative"><button onClick={() => navigate('#/')} className="absolute -top-6 -left-6 z-10 text-gray-600 hover:text-sky-600 bg-white/70 backdrop-blur-xl rounded-full h-10 w-10 flex items-center justify-center shadow-lg border border-white/50 transition transform hover:scale-110"><i className="fas fa-arrow-left"></i></button><div className="text-center mb-8"><h2 className="text-3xl font-bold tracking-tight text-gray-900">{title}</h2><p className="text-gray-700 mt-2">{subtitle}</p></div><div className="bg-white/70 backdrop-blur-xl p-8 rounded-2xl shadow-2xl border border-white/50">{children}</div></div></div></div>);
+        const SignUpPage = ({ navigate }) => { 
+            const [formData, setFormData] = useState({ 
+                role: 'public', name: '', email: '', phone: '', password: '', confirmPassword: '', 
+                age: '', gender: '',
+                hospital_name: '', registration_id: '', contact_number: '', 
+                is_donor: false, blood_group: 'A+', organ_donor: false, location: '', 
+                department: '', designation: '', official_id_number: '', jurisdiction: '' 
+            }); 
+            const [error, setError] = useState(''); 
+            const [loading, setLoading] = useState(false); 
+            const handleChange = (e) => { const { name, value, type, checked } = e.target; setFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value })); }; 
+            const handleSubmit = async (e) => { 
+                e.preventDefault(); 
+                setError(''); 
+                if (formData.password !== formData.confirmPassword) return setError('Passwords do not match.'); 
+                setLoading(true); 
+                const payload = { 
+                    name: formData.name, email: formData.email, phone: formData.phone, password: formData.password, role: formData.role,
+                    age: formData.age, gender: formData.gender,
+                    hospitalData: formData.role === 'hospital' ? { hospital_name: formData.hospital_name, registration_id: formData.registration_id, contact_number: formData.contact_number } : null, 
+                    publicDonorData: formData.role === 'public' ? { is_donor: formData.is_donor, blood_group: formData.blood_group, organ_donor: formData.organ_donor, location: formData.location } : null, 
+                    governmentData: formData.role === 'government' ? { department: formData.department, designation: formData.designation, official_id_number: formData.official_id_number, jurisdiction: formData.jurisdiction } : null 
+                }; 
+                try { 
+                    const response = await fetch(`${API_BASE_URL}/api/auth/signup`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); 
+                    const data = await response.json(); 
+                    if (!response.ok) throw new Error(data.message || `HTTP error! Status: ${response.status}`); 
+                    alert('Signup successful! Please log in.'); 
+                    navigate('#/login'); 
+                } catch (err) { setError(err.message); } finally { setLoading(false); } 
+            }; 
+            return ( 
+                <AuthPageLayout title="Create your LifeLink Account" subtitle="Join us to make a difference." navigate={navigate}> 
+                    <form className="space-y-5" onSubmit={handleSubmit}> 
+                        <select name="role" value={formData.role} onChange={handleChange} className="block w-full rounded-lg shadow-sm focus:border-sky-500 focus:ring-sky-500 py-3 select-field"><option value="public">Public User</option><option value="hospital">Hospital Staff</option><option value="government">Government Official</option></select> 
+                        <Input name="name" type="text" placeholder="Full Name" icon="fa-user" value={formData.name} onChange={handleChange} /> 
+                        <Input name="email" type="email" placeholder="Official Email Address" icon="fa-envelope" value={formData.email} onChange={handleChange} /> 
+                        <Input name="phone" type="tel" placeholder="Phone Number" icon="fa-phone" value={formData.phone} onChange={handleChange} /> 
+                        <div className="grid grid-cols-2 gap-4">
+                            <Input name="age" type="number" placeholder="Age" icon="fa-birthday-cake" value={formData.age} onChange={handleChange} /> 
+                            <select name="gender" value={formData.gender} onChange={handleChange} className="block w-full rounded-lg shadow-sm focus:border-sky-500 focus:ring-sky-500 py-3 select-field">
+                                <option value="">Select Gender</option>
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                                <option value="Other">Other</option>
+                            </select> 
+                        </div>
+                        <Input name="password" type="password" placeholder="Password" icon="fa-lock" value={formData.password} onChange={handleChange} /> 
+                        <Input name="confirmPassword" type="password" placeholder="Confirm Password" icon="fa-lock" value={formData.confirmPassword} onChange={handleChange} /> 
+                        <div className="animate-fade-in"> 
+                            {formData.role === 'hospital' && <div className="space-y-5 border-t border-gray-200 pt-5"><Input name="hospital_name" type="text" placeholder="Hospital Name" icon="fa-hospital" value={formData.hospital_name} onChange={handleChange} /><Input name="registration_id" type="text" placeholder="Registration ID" icon="fa-id-card" value={formData.registration_id} onChange={handleChange} /><Input name="contact_number" type="tel" placeholder="Hospital Contact" icon="fa-headset" value={formData.contact_number} onChange={handleChange} /></div>} 
+                            {formData.role === 'government' && <div className="space-y-5 border-t border-gray-200 pt-5"><Input name="department" type="text" placeholder="Department / Agency" icon="fa-building-shield" value={formData.department} onChange={handleChange} /><Input name="designation" type="text" placeholder="Designation / Title" icon="fa-user-tie" value={formData.designation} onChange={handleChange} /><Input name="official_id_number" type="text" placeholder="Official ID Number" icon="fa-id-badge" value={formData.official_id_number} onChange={handleChange} /><Input name="jurisdiction" type="text" placeholder="Jurisdiction" icon="fa-map-location-dot" value={formData.jurisdiction} onChange={handleChange} /></div>} 
+                            {formData.role === 'public' && <div className="space-y-4 border-t border-gray-200 pt-5"><label className="flex items-center"><input name="is_donor" type="checkbox" checked={formData.is_donor} onChange={handleChange} className="h-4 w-4 rounded text-sky-600 focus:ring-sky-500 border-gray-300" /> <span className="ml-2 text-sm font-medium text-gray-700">I want to register as a donor</span></label>{formData.is_donor && <div className="space-y-4 pl-2 animate-fade-in"><select name="blood_group" value={formData.blood_group} onChange={handleChange} className="block w-full rounded-lg shadow-sm focus:border-sky-500 focus:ring-sky-500 py-2 select-field">{BLOOD_TYPES.map(bg => <option key={bg} value={bg}>{bg}</option>)}</select><Input name="location" type="text" placeholder="City, State" icon="fa-location-dot" value={formData.location} onChange={handleChange} /><label className="flex items-center"><input name="organ_donor" type="checkbox" checked={formData.organ_donor} onChange={handleChange} className="h-4 w-4 rounded text-sky-600 focus:ring-sky-500 border-gray-300" /> <span className="ml-2 text-sm text-gray-700">Register as organ donor</span></label></div>}</div>} 
+                        </div> 
+                        {error && <p className="text-sm text-red-600 text-center">{error}</p>} 
+                        <button type="submit" disabled={loading} className="flex w-full justify-center rounded-md bg-gradient-to-r from-sky-500 to-violet-500 px-3 py-3 text-sm font-semibold text-white shadow-md hover:from-sky-600 hover:to-violet-600 disabled:opacity-50 transition-all duration-300 transform hover:scale-105">{loading ? 'Creating Account...' : 'Sign Up'}</button> 
+                    </form> 
+                    <p className="mt-8 text-center text-sm text-gray-500">Already a member? <button type="button" onClick={() => navigate('#/login')} className="font-semibold text-sky-600 hover:text-sky-500">Log In</button></p> 
+                </AuthPageLayout> 
+            ); 
+        };
+        const LoginPage = ({ navigate, login }) => { const [formData, setFormData] = useState({ email: '', password: '', role: 'public' }); const [error, setError] = useState(''); const [loading, setLoading] = useState(false); const handleChange = (e) => { setFormData(prev => ({ ...prev, [e.target.name]: e.target.value })); }; const handleSubmit = async (e) => { e.preventDefault(); setError(''); setLoading(true); try { const response = await fetch(`${API_BASE_URL}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(formData) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Login failed'); login(data.user); navigate('#/dashboard'); } catch (err) { setError(err.message); } finally { setLoading(false); } }; return ( <AuthPageLayout title="Welcome Back" subtitle="Sign in to continue your session." navigate={navigate}> <form className="space-y-6" onSubmit={handleSubmit}> <div> <label className="block text-sm font-medium text-gray-700 mb-1">Select your Role</label> <select name="role" value={formData.role} onChange={handleChange} className="block w-full rounded-lg shadow-sm focus:border-sky-500 focus:ring-sky-500 py-3 select-field"> <option value="public">Public User</option> <option value="hospital">Hospital Staff</option> <option value="government">Government Official</option> </select> </div> <Input name="email" type="email" placeholder="Email Address" icon="fa-envelope" value={formData.email} onChange={handleChange} /> <Input name="password" type="password" placeholder="Password" icon="fa-lock" value={formData.password} onChange={handleChange} /> {error && <p className="text-sm text-red-600 text-center">{error}</p>} <button type="submit" disabled={loading} className="flex w-full justify-center rounded-md bg-gradient-to-r from-sky-500 to-violet-500 px-3 py-3 text-sm font-semibold text-white shadow-md hover:from-sky-600 hover:to-violet-600 disabled:opacity-50 transition-all duration-300 transform hover:scale-105">{loading ? 'Signing In...' : 'Sign In'}</button> </form> <p className="mt-10 text-center text-sm text-gray-500">Not a member? <button type="button" onClick={() => navigate('#/signup')} className="font-semibold text-sky-600 hover:text-sky-500">Sign up now</button></p> </AuthPageLayout> ); };
+        
+        // --- Dashboard UI Components (Unaltered) ---
+        const DashboardLayout = ({ user, logout, navigate, title, children }) => { const [showNotifications, setShowNotifications] = useState(false); const [notifications, setNotifications] = useState([]); useEffect(() => { const fetchNotifications = async () => { try { const res = await fetch(`${API_BASE_URL}/api/notifications/${user.id}`); if (res.ok) setNotifications(await res.json()); } catch (err) { console.error("Failed to fetch notifications", err); } }; fetchNotifications(); }, [user.id]); return ( <div className="min-h-screen gradient-background-universal"> <header className="bg-white/80 backdrop-blur-sm shadow-sm border-b border-gray-200/80 sticky top-0 z-50"> <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center"> <h1 className="text-xl font-bold text-gray-900 truncate"><i className="fas fa-heart-pulse text-sky-500 mr-2"></i>{title}</h1> <div className="flex items-center gap-4"> <div className="relative"><button onClick={() => setShowNotifications(!showNotifications)} className="text-gray-600 hover:text-sky-600 relative"><i className="fas fa-bell text-xl"></i>{notifications.length > 0 && <span className="absolute -top-1 -right-1 flex h-3 w-3"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span><span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span></span>}</button> {showNotifications && (<div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-xl border animate-fade-in z-20"><div className="p-3 font-bold border-b">Notifications</div><div className="p-2 space-y-2 max-h-96 overflow-y-auto">{notifications.length > 0 ? notifications.map(n => (<div key={n.id} className="text-sm p-2 rounded hover:bg-gray-100"><p className="text-gray-800">{n.message}</p><p className="text-xs text-gray-500 mt-1">{new Date(n.created_at).toLocaleString()}</p></div>)) : <p className="p-4 text-sm text-gray-500">No new notifications.</p>}</div></div>)}</div> <span className="text-gray-600 hidden sm:inline truncate">Welcome, {user.name.split(' ')[0]}</span> <button onClick={() => { logout(); navigate('#/'); }} className="text-sm font-semibold text-sky-600 hover:text-sky-500">Logout <i className="fas fa-sign-out-alt"></i></button> </div> </div> </header> <main><div className="mx-auto max-w-7xl py-6 sm:px-6 lg:px-8">{children}</div></main> </div> );};
+        const DashboardCard = ({ children, className }) => (<div className={`bg-white/60 backdrop-blur-xl p-6 rounded-2xl shadow-lg border border-white/50 ${className}`}>{children}</div>);
+        const TabButton = ({ label, icon, isActive, onClick }) => (<button onClick={onClick} className={`flex-1 px-4 py-3 text-sm font-semibold text-center transition-colors duration-200 rounded-lg whitespace-nowrap ${isActive ? 'bg-white/70 text-sky-700 shadow-md' : 'text-gray-600 hover:bg-white/50'}`}><i className={`fas ${icon} mr-2 hidden sm:inline`}></i>{label}</button>);
+        const StatCard = ({ title, value, icon, color }) => ( <DashboardCard> <div className={`text-3xl mb-2 ${color}`}><i className={`fas ${icon}`}></i></div> <p className="text-gray-600 text-sm font-medium">{title}</p> <p className="text-2xl font-bold text-gray-900">{value}</p> </DashboardCard> );
+        const LoadingSpinner = () => (<div className="flex justify-center items-center p-10"><i className="fas fa-spinner fa-spin fa-3x text-sky-500"></i></div>);
+        const SimpleBarChart = ({ data, title, barColorClass = 'bg-sky-500' }) => { const maxValue = Math.max(...data.map(d => d.value)); return (<DashboardCard><h3 className="font-bold text-lg text-gray-900 mb-4">{title}</h3><div className="flex items-end justify-around h-48 space-x-2">{data.map(d => (<div key={d.label} className="flex flex-col items-center flex-1"><div className="w-full h-full flex items-end"><div className="w-full rounded-t-md chart-bar" style={{ height: `${(d.value / maxValue) * 100}%` }}><div className={barColorClass + " w-full h-full rounded-t-md"}></div></div></div><p className="text-xs font-medium text-gray-600 mt-2">{d.label}</p></div>))}</div></DashboardCard>);};
+        const ProgressBar = ({ value, colorClass = 'bg-sky-500' }) => (<div className="w-full bg-gray-200 rounded-full h-2.5"><div className={`${colorClass} h-2.5 rounded-full`} style={{width: `${value}%`}}></div></div>);
+        const StatusPill = ({ text, color }) => { const colors = { green: 'bg-green-100 text-green-800', yellow: 'bg-yellow-100 text-yellow-800', red: 'bg-red-100 text-red-800', blue: 'bg-sky-100 text-sky-800' }; return <span className={`px-2 py-1 text-xs font-medium rounded-full ${colors[color]}`}>{text}</span>; };
+
+        // --- Health Risk Calculator Component (Unaltered) ---
+        const HealthRiskCalculator = () => {
+            const [formData, setFormData] = useState({
+                age: '45',
+                bmi: '28.5',
+                blood_pressure: '140',
+                heart_rate: '75',
+                has_condition: '1', 
+                lifestyle_factor: 'Sedentary' 
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/predict_health_risk`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data); 
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Live Health Risk Calculator</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Enter your vitals to get an instant risk prediction from our AI model.
+                        (Note: This is a demo and not for medical diagnosis).
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Age</label>
+                                <input type="number" name="age" value={formData.age} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., 45" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">BMI</label>
+                                <input type="number" step="0.1" name="bmi" value={formData.bmi} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., 28.5" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Systolic Blood Pressure</label>
+                                <input type="number" name="blood_pressure" value={formData.blood_pressure} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., 140" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Heart Rate</label>
+                                <input type="number" name="heart_rate" value={formData.heart_rate} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., 75" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Existing Condition (e.g., Diabetes)</label>
+                                <select name="has_condition" value={formData.has_condition} onChange={handleChange} className="w-full select-field rounded-md">
+                                    <option value="1">Yes</option>
+                                    <option value="0">No</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Diet / Lifestyle</label>
+                                <select name="lifestyle_factor" value={formData.lifestyle_factor} onChange={handleChange} className="w-full select-field rounded-md">
+                                    <option value="Healthy">Healthy</option>
+                                    <option value="Average">Average</option>
+                                    <option value="Unhealthy">Unhealthy</option>
+                                    <option value="Sedentary">Sedentary</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-sky-500 to-violet-500 py-3 font-semibold text-white shadow-sm hover:from-sky-600 hover:to-violet-600 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Calculate Risk'}
+                        </button>
+                    </form>
+
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    
+                    {result && (
+                        <div className="mt-6 p-4 rounded-lg border-l-4 bg-white/50 animate-fade-in"
+                            style={{borderColor: result.risk_level === 'High' ? '#ef4444' : '#10b981'}}>
+                            <h4 className="font-bold text-gray-900">AI Prediction Result:</h4>
+                            <p className={`text-2xl font-bold ${result.risk_level === 'High' ? 'text-red-600' : 'text-green-600'}`}>
+                                {result.risk_level} Risk
+                            </p>
+                            <p className="text-xs text-gray-500">Model Output Value: {result.risk_value}</p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+
+        // --- HospitalMap Component (Unaltered) ---
+        const HospitalMap = () => {
+            const mapContainerRef = useRef(null);
+            const mapInstanceRef = useRef(null);
+            const [userLocation, setUserLocation] = useState([12.9716, 77.5946]); 
+            const [locError, setLocError] = useState('');
+
+            const mockHospitals = [
+                { name: 'St. John\'s Hospital', lat: 12.9354, lng: 77.6163 },
+                { name: 'Manipal Hospital', lat: 12.9619, lng: 77.6387 },
+                { name: 'Fortis Hospital', lat: 12.9113, lng: 77.6348 },
+                { name: 'Apollo Hospital', lat: 12.9345, lng: 77.6010 }
+            ];
+
+            useEffect(() => {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => {
+                            setUserLocation([position.coords.latitude, position.coords.longitude]);
+                        },
+                        (err) => {
+                            setLocError('Could not get your location. Defaulting to a central area.');
+                        }
+                    );
+                } else {
+                    setLocError('Geolocation is not supported by your browser.');
+                }
+            }, []);
+
+            useEffect(() => {
+                if (mapContainerRef.current && !mapInstanceRef.current) {
+                    mapInstanceRef.current = L.map(mapContainerRef.current).setView(userLocation, 13);
+                    
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    }).addTo(mapInstanceRef.current);
+
+                    L.marker(userLocation, { 
+                        icon: L.icon({
+                            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+                            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                            iconSize: [25, 41],
+                            iconAnchor: [12, 41],
+                            popupAnchor: [1, -34],
+                            shadowSize: [41, 41]
+                        })
+                    }).addTo(mapInstanceRef.current).bindPopup('Your Location');
+                    
+                    const hospitalIcon = L.divIcon({
+                        html: '<i class="fas fa-hospital-symbol"></i>',
+                        className: 'hospital-icon',
+                        iconSize: [32, 32],
+                        iconAnchor: [16, 16]
+                    });
+
+                    mockHospitals.forEach(hosp => {
+                        L.marker([hosp.lat, hosp.lng], { icon: hospitalIcon })
+                         .addTo(mapInstanceRef.current)
+                         .bindPopup(`<b>${hosp.name}</b>`);
+                    });
+                }
+                
+                if (mapInstanceRef.current) {
+                    mapInstanceRef.current.setView(userLocation, 13);
+                }
+
+            }, [userLocation]);
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Nearby Hospitals</h3>
+                    {locError && <p className="text-sm text-yellow-600 mb-2">{locError}</p>}
+                    <div ref={mapContainerRef} className="map-container"></div>
+                </DashboardCard>
+            );
+        };
+
+        // --- EmergencyHotspotMap Component (Unaltered) ---
+        const EmergencyHotspotMap = () => {
+            const mapContainerRef = useRef(null);
+            const mapInstanceRef = useRef(null);
+            const [hotspots, setHotspots] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState('');
+            const markerLayerRef = useRef(null);
+
+            const icons = {
+                'High-Density Zone': L.divIcon({
+                    html: '<i class="fas fa-exclamation"></i>',
+                    className: 'hotspot-icon hotspot-icon-high',
+                    iconSize: [20, 20]
+                }),
+                'Medium-Density Zone': L.divIcon({
+                    html: '<i class="fas fa-exclamation"></i>',
+                    className: 'hotspot-icon hotspot-icon-medium',
+                    iconSize: [20, 20]
+                }),
+                'Low-Density Zone': L.divIcon({
+                    html: '<i class="fas fa-exclamation"></i>',
+                    className: 'hotspot-icon hotspot-icon-low',
+                    iconSize: [20, 20]
+                }),
+                'Unknown': L.divIcon({
+                    html: '?',
+                    className: 'hotspot-icon',
+                    iconSize: [20, 20]
+                })
+            };
+
+            const fetchHotspots = async () => {
+                setLoading(true);
+                setError('');
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/gov/emergency_hotspots`);
+                    if (!res.ok) throw new Error('Failed to fetch hotspot data');
+                    const data = await res.json();
+                    setHotspots(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            useEffect(() => {
+                fetchHotspots(); 
+                const interval = setInterval(fetchHotspots, 10000); 
+                return () => clearInterval(interval); 
+            }, []);
+
+            useEffect(() => {
+                if (mapContainerRef.current && !mapInstanceRef.current) {
+                    mapInstanceRef.current = L.map(mapContainerRef.current).setView([12.9716, 77.5946], 12); 
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    }).addTo(mapInstanceRef.current);
+                    
+                    markerLayerRef.current = L.layerGroup().addTo(mapInstanceRef.current);
+                }
+            }, []);
+
+            useEffect(() => {
+                if (!mapInstanceRef.current || !markerLayerRef.current) return;
+                markerLayerRef.current.clearLayers();
+                hotspots.forEach(alert => {
+                    const icon = icons[alert.cluster_label] || icons['Unknown'];
+                    L.marker([alert.lat, alert.lng], { icon: icon })
+                     .addTo(markerLayerRef.current)
+                     .bindPopup(`<b>${alert.emergency_type}</b><br>Priority: ${alert.severity}<br>Cluster: ${alert.cluster_label}`);
+                });
+
+            }, [hotspots]); 
+
+            return (
+                <DashboardCard>
+                    <div className="flex justify-between items-center mb-4">
+                        <h3 className="font-bold text-lg text-gray-900">Live Emergency Hotspot Map</h3>
+                        {loading && <i className="fas fa-spinner fa-spin text-sky-500"></i>}
+                    </div>
+                    {error && <p className="text-sm text-red-600 mb-2">{error}</p>}
+                    <div ref={mapContainerRef} className="map-container" style={{height: '600px'}}></div>
+                    <div className="flex justify-center gap-4 mt-4 text-sm">
+                        <span className="flex items-center"><span className="hotspot-icon hotspot-icon-high mr-2"><i className="fas fa-exclamation"></i></span> High-Density</span>
+                        <span className="flex items-center"><span className="hotspot-icon hotspot-icon-medium mr-2"><i className="fas fa-exclamation"></i></span> Medium-Density</span>
+                        <span className="flex items-center"><span className="hotspot-icon hotspot-icon-low mr-2"><i className="fas fa-exclamation"></i></span> Low-Density</span>
+                    </div>
+                </DashboardCard>
+            );
+        };
+// --- OutbreakForecast Component (Unaltered - For Government) ---
+        const OutbreakForecast = () => {
+            const [formData, setFormData] = useState({ disease_name: 'Influenza', region: 'Central City', days_to_predict: 30 });
+            const [forecastData, setForecastData] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+            const chartContainerRef = useRef(null);
+            const chartInstanceRef = useRef(null);
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setForecastData(null);
+                setLoading(true);
+
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/gov/predict_outbreak`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Forecast failed');
+                    setForecastData(data.forecast);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            useEffect(() => {
+                if (!chartContainerRef.current || !forecastData) return;
+                
+                if (chartInstanceRef.current) {
+                    chartInstanceRef.current.destroy();
+                }
+
+                const ctx = chartContainerRef.current.getContext('2d');
+                chartInstanceRef.current = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: forecastData.map(d => d.date),
+                        datasets: [
+                            {
+                                label: 'Predicted Cases',
+                                data: forecastData.map(d => d.predicted_cases),
+                                borderColor: 'rgb(239, 68, 68)',
+                                backgroundColor: 'rgba(239, 68, 68, 0.5)',
+                                fill: false,
+                                tension: 0.1
+                            },
+                            {
+                                label: 'Confidence High',
+                                data: forecastData.map(d => d.confidence_high),
+                                borderColor: 'rgba(59, 130, 246, 0.3)',
+                                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                                fill: '+1',
+                                pointRadius: 0
+                            },
+                             {
+                                label: 'Confidence Low',
+                                data: forecastData.map(d => d.confidence_low),
+                                borderColor: 'rgba(59, 130, 246, 0.3)',
+                                backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                                fill: false,
+                                pointRadius: 0
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            title: {
+                                display: true,
+                                text: `Forecast for ${formData.disease_name} in ${formData.region}`
+                            }
+                        }
+                    }
+                });
+
+            }, [forecastData]);
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Outbreak Forecast</h3>
+                    <form className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4" onSubmit={handleSubmit}>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700">Disease</label>
+                            <input type="text" name="disease_name" value={formData.disease_name} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., Influenza" />
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700">Region</label>
+                            <input type="text" name="region" value={formData.region} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., Central City" />
+                        </div>
+                        <button type="submit" disabled={loading} className="self-end rounded-md bg-gradient-to-r from-red-500 to-orange-500 py-3 font-semibold text-white shadow-sm hover:from-red-600 hover:to-orange-600 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Forecast Outbreak'}
+                        </button>
+                    </form>
+                    
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+
+                    <div className="relative h-96">
+                        <canvas ref={chartContainerRef}></canvas>
+                    </div>
+                </DashboardCard>
+            );
+        };
+
+        // --- EmergencySeverityPredictor Component (Unaltered - For Government) ---
+        const EmergencySeverityPredictor = () => {
+            const [formData, setFormData] = useState({
+                emergency_type: 'accident',
+                region: 'Central City',
+                population_density: 5000,
+                avg_response_time_min: 15
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/gov/predict_severity`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            const getSeverityColor = (severity) => {
+                if (severity === 'Critical') return 'text-red-600';
+                if (severity === 'Moderate') return 'text-orange-600';
+                if (severity === 'Minor') return 'text-green-600';
+                return 'text-gray-600';
+            };
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Emergency Severity Prediction</h3>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Emergency Type</label>
+                                <select name="emergency_type" value={formData.emergency_type} onChange={handleChange} className="w-full select-field rounded-md">
+                                    <option value="accident">Accident</option>
+                                    <option value="cardiac_issue">Cardiac Issue</option>
+                                    <option value="fire">Fire</option>
+                                    <option value="medical_emergency">Medical Emergency</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Region</label>
+                                <input type="text" name="region" value={formData.region} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., Central City" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Population Density</label>
+                                <input type="number" name="population_density" value={formData.population_density} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., 5000" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Avg. Response Time (mins)</label>
+                                <input type="number" step="0.1" name="avg_response_time_min" value={formData.avg_response_time_min} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., 15" />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-sky-500 to-violet-500 py-3 font-semibold text-white shadow-sm hover:from-sky-600 hover:to-violet-600 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Predict Severity'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className="mt-6 p-4 rounded-lg border-l-4 bg-white/50 animate-fade-in"
+                            style={{borderColor: getSeverityColor(result.predicted_severity).replace('text-', '').replace('-600', '')}}>
+                            <h4 className="font-bold text-gray-900">AI Prediction Result:</h4>
+                            <p className={`text-2xl font-bold ${getSeverityColor(result.predicted_severity)}`}>
+                                {result.predicted_severity}
+                            </p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+
+        // --- AvailabilityPredictor Component (Unaltered - For Government) ---
+        const AvailabilityPredictor = () => {
+            const [formData, setFormData] = useState({
+                region: 'Central City',
+                month: 11,
+                resource_type: 'Blood O+',
+                donation_frequency: 150,
+                hospital_stock_level: 75
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/gov/predict_availability`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            const getScoreColor = (score) => {
+                if (score < 25) return 'bg-red-500';
+                if (score < 50) return 'bg-yellow-500';
+                return 'bg-green-500';
+            };
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Resource Availability Forecast</h3>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Region</label>
+                                <input type="text" name="region" value={formData.region} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., Central City" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Resource Type</label>
+                                <input type="text" name="resource_type" value={formData.resource_type} onChange={handleChange} className="input-field !pl-3" placeholder="e.g., Blood O+ or Kidney" />
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Month (1-12)</label>
+                                <input type="number" name="month" value={formData.month} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Donation Frequency (Monthly)</label>
+                                <input type="number" name="donation_frequency" value={formData.donation_frequency} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                             <div className="md:col-span-2">
+                                <label className="block text-sm font-medium text-gray-700">Current Stock Level (Regional %)</label>
+                                <input type="number" name="hospital_stock_level" value={formData.hospital_stock_level} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-green-500 to-emerald-600 py-3 font-semibold text-white shadow-sm hover:from-green-600 hover:to-emerald-700 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Predict Availability'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className="mt-6 p-4 rounded-lg border-l-4 bg-white/50 animate-fade-in"
+                            style={{borderColor: getScoreColor(result.predicted_availability_score).replace('bg-', '').replace('-500', '')}}>
+                            <h4 className="font-bold text-gray-900">AI Forecast Result:</h4>
+                            <p className="text-lg text-gray-800">Predicted Availability Score:</p>
+                            <p className={`text-3xl font-bold ${getScoreColor(result.predicted_availability_score).replace('bg', 'text')}`}>
+                                {result.predicted_availability_score} / 100
+                            </p>
+                            <div className="mt-2">
+                                <ProgressBar value={result.predicted_availability_score} colorClass={getScoreColor(result.predicted_availability_score)} />
+                            </div>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+
+        // --- AllocationPredictor Component (Unaltered - For Government) ---
+        const AllocationPredictor = () => {
+            const [formData, setFormData] = useState({
+                emergency_count: 5,
+                hospital_capacity_percent: 65
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/gov/predict_allocation`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Ambulance Allocation Optimizer</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Get an optimal deployment recommendation based on current demand and hospital capacity.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Active Emergencies in Region</label>
+                                <input type="number" name="emergency_count" value={formData.emergency_count} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Nearest Hospital Capacity (%)</label>
+                                <input type="number" name="hospital_capacity_percent" value={formData.hospital_capacity_percent} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-blue-500 to-cyan-500 py-3 font-semibold text-white shadow-sm hover:from-blue-600 hover:to-cyan-600 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Get Recommendation'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className="mt-6 p-4 rounded-lg border-l-4 border-blue-500 bg-white/50 animate-fade-in">
+                            <h4 className="font-bold text-gray-900">AI Recommendation:</h4>
+                            <p className="text-2xl font-bold text-blue-600">
+                                <i className="fas fa-ambulance mr-2"></i>
+                                {result.optimal_action}
+                            </p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+
+        // --- PolicyAdvisor Component (Unaltered - For Government) ---
+        const PolicyAdvisor = () => {
+            const [formData, setFormData] = useState({
+                emergency_rate: 10.2,
+                avg_response_time: 15.5,
+                hospital_bed_occupancy: 85.0
+            });
+            const [segResult, setSegResult] = useState(null);
+            const [perfResult, setPerfResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setSegResult(null);
+                setPerfResult(null);
+                setLoading(true);
+
+                try {
+                    const [segRes, perfRes] = await Promise.all([
+                        fetch(`${API_BASE_URL}/api/gov/predict_policy_segment`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(formData)
+                        }),
+                        fetch(`${API_BASE_URL}/api/gov/predict_performance_score`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(formData)
+                        })
+                    ]);
+
+                    const segData = await segRes.json();
+                    if (!segRes.ok) throw new Error(`Segmentation Error: ${segData.message || 'Prediction failed'}`);
+                    setSegResult(segData);
+                    
+                    const perfData = await perfRes.json();
+                    if (!perfRes.ok) throw new Error(`Performance Score Error: ${perfData.message || 'Prediction failed'}`);
+                    setPerfResult(perfData);
+
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const getSegmentColor = (segment) => {
+                if (segment === 'Critical-Priority Region') return 'text-red-600';
+                if (segment === 'Stressed Region') return 'text-orange-600';
+                if (segment === 'Well-Served Region') return 'text-green-600';
+                return 'text-gray-600';
+            };
+            
+            const getScoreColor = (score) => {
+                if (score < 40) return 'bg-red-500';
+                if (score < 70) return 'bg-yellow-500';
+                return 'bg-green-500';
+            };
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Policy & Performance Insights</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Enter regional metrics to generate AI-driven policy insights and a healthcare performance score.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Emergency Rate (per 1k)</label>
+                                <input type="number" step="0.1" name="emergency_rate" value={formData.emergency_rate} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Avg. Response Time (mins)</label>
+                                <input type="number" step="0.1" name="avg_response_time" value={formData.avg_response_time} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Bed Occupancy (%)</label>
+                                <input type="number" step="0.1" name="hospital_bed_occupancy" value={formData.hospital_bed_occupancy} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-purple-500 to-indigo-600 py-3 font-semibold text-white shadow-sm hover:from-purple-600 hover:to-indigo-700 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Generate Insights'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {segResult && perfResult && (
+                        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="p-4 rounded-lg border-l-4 border-purple-500 bg-white/50 animate-fade-in">
+                                <h4 className="font-bold text-gray-900">Regional Segment:</h4>
+                                <p className={`text-2xl font-bold ${getSegmentColor(segResult.segment_label)}`}>
+                                    {segResult.segment_label}
+                                </p>
+                            </div>
+                            <div className="p-4 rounded-lg border-l-4 border-purple-500 bg-white/50 animate-fade-in">
+                                <h4 className="font-bold text-gray-900">Performance Score:</h4>
+                                <p className={`text-3xl font-bold ${getScoreColor(perfResult.predicted_performance_score).replace('bg', 'text')}`}>
+                                    {perfResult.predicted_performance_score} / 100
+                                </p>
+                                <div className="mt-2">
+                                    <ProgressBar value={perfResult.predicted_performance_score} colorClass={getScoreColor(perfResult.predicted_performance_score)} />
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+        
+        // --- AnomalyDetector Component (Unaltered - For Government) ---
+        const AnomalyDetector = () => {
+            const [formData, setFormData] = useState({
+                region: 'Central City',
+                daily_emergency_count: 50,
+                hospital_admissions: 20,
+                disease_reports: 30
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/gov/predict_anomaly`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Data Anomaly Detector</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Check if a new data report deviates significantly from normal patterns.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Region</label>
+                                <input type="text" name="region" value={formData.region} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Daily Emergency Count</label>
+                                <input type="number" name="daily_emergency_count" value={formData.daily_emergency_count} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Hospital Admissions</label>
+                                <input type="number" name="hospital_admissions" value={formData.hospital_admissions} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Disease Reports</label>
+                                <input type="number" name="disease_reports" value={formData.disease_reports} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-yellow-500 to-amber-600 py-3 font-semibold text-white shadow-sm hover:from-yellow-600 hover:to-amber-700 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Check for Anomaly'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className={`mt-6 p-4 rounded-lg border-l-4 ${result.is_anomaly ? 'border-red-500' : 'border-green-500'} bg-white/50 animate-fade-in`}>
+                            <h4 className="font-bold text-gray-900">AI Anomaly Result:</h4>
+                            <p className={`text-2xl font-bold ${result.is_anomaly ? 'text-red-600' : 'text-green-600'}`}>
+                                {result.is_anomaly ? <i className="fas fa-exclamation-triangle mr-2"></i> : <i className="fas fa-check-circle mr-2"></i>}
+                                {result.message}
+                            </p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+        
+        // --- HospitalPatientSeverityPredictor Component (Unaltered) ---
+        const HospitalPatientSeverityPredictor = () => {
+            const [formData, setFormData] = useState({
+                emergency_type: 'accident',
+                age: 45,
+                heart_rate: 110,
+                blood_pressure_systolic: 140,
+                distance_km: 12.5
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/hosp/predict_severity`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            const getSeverityColor = (severity) => {
+                if (severity === 'Critical') return 'text-red-600';
+                if (severity === 'Moderate') return 'text-orange-600';
+                if (severity === 'Mild') return 'text-green-600';
+                return 'text-gray-600';
+            };
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Patient Triage Severity</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Enter incoming patient/alert data to predict their severity level.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Emergency Type</label>
+                                <select name="emergency_type" value={formData.emergency_type} onChange={handleChange} className="w-full select-field rounded-md">
+                                    <option value="accident">Accident</option>
+                                    <option value="cardiac_issue">Cardiac Issue</option>
+                                    <option value="fire">Fire</option>
+                                    <option value="medical_emergency">Medical Emergency</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Patient Age</label>
+                                <input type="number" name="age" value={formData.age} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Heart Rate (bpm)</label>
+                                <input type="number" name="heart_rate" value={formData.heart_rate} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Systolic BP</label>
+                                <input type="number" name="blood_pressure_systolic" value={formData.blood_pressure_systolic} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div className="md:col-span-2">
+                                <label className="block text-sm font-medium text-gray-700">Distance from Hospital (km)</label>
+                                <input type="number" step="0.1" name="distance_km" value={formData.distance_km} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-sky-500 to-violet-500 py-3 font-semibold text-white shadow-sm hover:from-sky-600 hover:to-violet-600 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Predict Severity'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className="mt-6 p-4 rounded-lg border-l-4 bg-white/50 animate-fade-in"
+                            style={{borderColor: getSeverityColor(result.predicted_severity).replace('text-', '').replace('-600', '')}}>
+                            <h4 className="font-bold text-gray-900">AI Triage Result:</h4>
+                            <p className={`text-2xl font-bold ${getSeverityColor(result.predicted_severity)}`}>
+                                {result.predicted_severity}
+                            </p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+
+        // --- AmbulanceETAPredictor Component (Unaltered) ---
+        const AmbulanceETAPredictor = ({ hospitalName }) => {
+            const [formData, setFormData] = useState({
+                start_node: 'Downtown'
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+            
+            const validNodes = [
+                'Central City General', 'St. Jude Hospital', 'Mercy West', 'Downtown', 
+                'North Sector', 'West Suburbs', 'South Suburbs', 'North Suburbs'
+            ];
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const payload = {
+                        start_node: formData.start_node,
+                        hospital_name: hospitalName
+                    };
+                    const res = await fetch(`${API_BASE_URL}/api/hosp/predict_eta`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Ambulance ETA & Route</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Get an AI-powered ETA and optimal route for an incoming patient.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700">Patient Pickup Location (Node)</label>
+                            <select name="start_node" value={formData.start_node} onChange={handleChange} className="w-full select-field rounded-md">
+                                {validNodes.map(node => (
+                                    <option key={node} value={node}>{node}</option>
+                                ))}
+                            </select>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-blue-500 to-cyan-500 py-3 font-semibold text-white shadow-sm hover:from-blue-600 hover:to-cyan-600 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Calculate ETA & Route'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className="mt-6 p-4 rounded-lg border-l-4 border-blue-500 bg-white/50 animate-fade-in">
+                            <h4 className="font-bold text-gray-900">AI Route Suggestion:</h4>
+                            <p className="text-lg text-gray-800">
+                                Predicted ETA:
+                                <span className="text-2xl font-bold text-blue-600 ml-2">
+                                    {result.eta_minutes} mins
+                                </span>
+                                <span className="text-xs text-gray-500 ml-2"> (Base: {result.base_minutes} mins)</span>
+                            </p>
+                             <p className="text-sm text-gray-700 mt-2">
+                                <b className="font-semibold">Optimal Route:</b> {result.route.join(' → ')}
+                            </p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+        
+        // --- BedForecastPredictor Component (Unaltered) ---
+        const BedForecastPredictor = ({ hospitalId }) => {
+            const [formData, setFormData] = useState({
+                emergency_count: 50,
+                disease_case_count: 30,
+                current_bed_occupancy: 85
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const payload = {
+                        ...formData,
+                        hospital_id: hospitalId
+                    };
+                    const res = await fetch(`${API_BASE_URL}/api/hosp/predict_bed_forecast`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Next Week Bed Demand Forecast</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Enter current hospital metrics to predict next week's bed demand.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Emergencies (This Week)</label>
+                                <input type="number" name="emergency_count" value={formData.emergency_count} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Disease Cases (This Week)</label>
+                                <input type="number" name="disease_case_count" value={formData.disease_case_count} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div className="md:col-span-2">
+                                <label className="block text-sm font-medium text-gray-700">Current Bed Occupancy (%)</label>
+                                <input type="number" name="current_bed_occupancy" value={formData.current_bed_occupancy} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-orange-500 to-red-500 py-3 font-semibold text-white shadow-sm hover:from-orange-600 hover:to-red-600 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Forecast Bed Demand'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className="mt-6 p-4 rounded-lg border-l-4 border-orange-500 bg-white/50 animate-fade-in">
+                            <h4 className="font-bold text-gray-900">AI Forecast Result:</h4>
+                            <p className="text-lg text-gray-800">
+                                Predicted Bed Demand:
+                                <span className="text-2xl font-bold text-orange-600 ml-2">
+                                    {result.predicted_bed_demand} Beds
+                                </span>
+                            </p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+        
+        // --- DonorMatcher Component (Unaltered) ---
+        const DonorMatcher = () => {
+            const [formData, setFormData] = useState({
+                age: 45,
+                gender: 'Male',
+                blood_group: 'A+',
+                organ_type: 'Kidney'
+            });
+            const [results, setResults] = useState([]);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResults([]);
+                setLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/hosp/find_matches`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Match finding failed');
+                    setResults(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            const getProbabilityColor = (prob) => {
+                if (prob > 0.75) return 'text-green-600';
+                if (prob > 0.4) return 'text-yellow-600';
+                return 'text-red-600';
+            };
+
+            return (
+                <DashboardCard className="lg:col-span-2">
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">AI Donor Matchfinder</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Find the most compatible donors from the public network for a patient in need.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Patient Age</label>
+                                <input type="number" name="age" value={formData.age} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Patient Gender</label>
+                                <select name="gender" value={formData.gender} onChange={handleChange} className="w-full select-field rounded-md">
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Blood Group</label>
+                                <select name="blood_group" value={formData.blood_group} onChange={handleChange} className="w-full select-field rounded-md">
+                                    {BLOOD_TYPES.map(type => (
+                                        <option key={type} value={type}>{type}</option>
+                                    ))}
+                                </select>
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Organ/Resource</label>
+                                <select name="organ_type" value={formData.organ_type} onChange={handleChange} className="w-full select-field rounded-md">
+                                    {ORGAN_TYPES.map(type => (
+                                        <option key={type} value={type}>{type}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-green-500 to-emerald-600 py-3 font-semibold text-white shadow-sm hover:from-green-600 hover:to-emerald-700 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Find Compatible Donors'}
+                        </button>
+                    </form>
+                    
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    
+                    <div className="mt-6">
+                        <h4 className="font-bold text-gray-900 mb-2">Matching Donors:</h4>
+                        {loading && <LoadingSpinner />}
+                        {!loading && results.length === 0 && <p className="text-sm text-gray-500">No compatible donors found.</p>}
+                        {!loading && results.length > 0 && (
+                            <div className="overflow-x-auto max-h-96">
+                                <table className="w-full table-auto text-sm">
+                                    <thead>
+                                        <tr><th>Match %</th><th>Name</th><th>Blood Type</th><th>Location</th><th>Action</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        {results.map(donor => (
+                                            <tr key={donor.user_id}>
+                                                <td>
+                                                    <span className={`font-bold text-lg ${getProbabilityColor(donor.compatibility)}`}>
+                                                        {(donor.compatibility * 100).toFixed(0)}%
+                                                    </span>
+                                                </td>
+                                                <td>{donor.name}</td>
+                                                <td>{donor.blood_group}</td>
+                                                <td>{donor.location}</td>
+                                                <td><button className="text-xs bg-sky-600 text-white px-2 py-1 rounded-md hover:bg-sky-700">Notify</button></td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                </DashboardCard>
+            );
+        };
+        
+        // --- StaffAllocator Component (Unaltered) ---
+        const StaffAllocator = () => {
+            const [formData, setFormData] = useState({
+                patient_load: 'Medium',
+                department: 'ER',
+                shift: 'Day'
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/hosp/predict_staff_allocation`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            const getDecisionColor = (decision) => {
+                if (decision === 'Assign_Extra_Doctor') return 'text-red-600';
+                if (decision === 'Assign_Extra_Nurse') return 'text-orange-600';
+                return 'text-green-600';
+            };
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">AI Staff Allocation</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Get an optimal staff allocation suggestion based on current load.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Department</label>
+                                <select name="department" value={formData.department} onChange={handleChange} className="w-full select-field rounded-md">
+                                    <option value="ER">ER</option>
+                                    <option value="ICU">ICU</option>
+                                    <option value="Cardiology">Cardiology</option>
+                                    <option value="General">General</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Patient Load</label>
+                                <select name="patient_load" value={formData.patient_load} onChange={handleChange} className="w-full select-field rounded-md">
+                                    <option value="Low">Low</option>
+                                    <option value="Medium">Medium</option>
+                                    <option value="High">High</option>
+                                </select>
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Shift</label>
+                                <select name="shift" value={formData.shift} onChange={handleChange} className="w-full select-field rounded-md">
+                                    <option value="Day">Day</option>
+                                    <option value="Night">Night</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-purple-500 to-indigo-600 py-3 font-semibold text-white shadow-sm hover:from-purple-600 hover:to-indigo-700 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Get Allocation'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className={`mt-6 p-4 rounded-lg border-l-4 ${getDecisionColor(result.allocation_decision).replace('text-', 'border-')} bg-white/50 animate-fade-in`}>
+                            <h4 className="font-bold text-gray-900">AI Recommendation:</h4>
+                            <p className={`text-2xl font-bold ${getDecisionColor(result.allocation_decision)}`}>
+                                {result.allocation_decision.replace(/_/g, ' ')}
+                            </p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+
+        // --- HospitalPerformanceAnalyzer Component (Unaltered) ---
+        const HospitalPerformanceAnalyzer = () => {
+            const [formData, setFormData] = useState({
+                avg_response_time: 12.5,
+                treatment_success_rate: 95.2,
+                patient_satisfaction: 4.5,
+                resource_utilization: 82.0
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/hosp/predict_performance`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(formData)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setResult(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            const getClusterColor = (cluster) => {
+                if (cluster === 'High-performing') return 'text-green-600';
+                if (cluster === 'Average') return 'text-yellow-600';
+                if (cluster === 'Needs Improvement') return 'text-red-600';
+                return 'text-gray-600';
+            };
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Hospital Performance Cluster</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        See how your hospital's performance compares to national benchmarks.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Avg. Response Time (mins)</label>
+                                <input type="number" step="0.1" name="avg_response_time" value={formData.avg_response_time} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Success Rate (%)</label>
+                                <input type="number" step="0.1" name="treatment_success_rate" value={formData.treatment_success_rate} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Patient Satisfaction (1-5)</label>
+                                <input type="number" step="0.1" name="patient_satisfaction" value={formData.patient_satisfaction} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Resource Utilization (%)</label>
+                                <input type="number" step="0.1" name="resource_utilization" value={formData.resource_utilization} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-teal-500 to-cyan-600 py-3 font-semibold text-white shadow-sm hover:from-teal-600 hover:to-cyan-700 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Analyze Performance'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className={`mt-6 p-4 rounded-lg border-l-4 ${getClusterColor(result.performance_cluster).replace('text-', 'border-')} bg-white/50 animate-fade-in`}>
+                            <h4 className="font-bold text-gray-900">Performance Cluster:</h4>
+                            <p className={`text-2xl font-bold ${getClusterColor(result.performance_cluster)}`}>
+                                {result.performance_cluster}
+                            </p>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+        
+        // --- PatientOutcomePredictor Component (Unaltered) ---
+        const PatientOutcomePredictor = () => {
+            const [formData, setFormData] = useState({
+                age: 55,
+                bmi: 30,
+                heart_rate: 80,
+                blood_pressure: 140,
+                diagnosis: 'cardiac_issue',
+                treatment_type: 'Surgery'
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+                try {
+                    const [recoveryRes, stayRes] = await Promise.all([
+                        fetch(`${API_BASE_URL}/api/hosp/predict_recovery`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(formData)
+                        }),
+                        fetch(`${API_BASE_URL}/api/hosp/predict_stay_duration`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(formData)
+                        })
+                    ]);
+
+                    const recoveryData = await recoveryRes.json();
+                    if (!recoveryRes.ok) throw new Error(`Recovery Error: ${recoveryData.message || 'Prediction failed'}`);
+                    
+                    const stayData = await stayRes.json();
+                    if (!stayRes.ok) throw new Error(`Stay Duration Error: ${stayData.message || 'Prediction failed'}`);
+
+                    setResult({ recovery: recoveryData.recovery_probability, stay: stayData.predicted_stay_days });
+
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Patient Outcome Prediction</h3>
+                    <p className="text-sm text-gray-600 mb-6">
+                        Predict recovery probability and length of stay for a patient.
+                    </p>
+                    <form className="space-y-4" onSubmit={handleSubmit}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Patient Age</label>
+                                <input type="number" name="age" value={formData.age} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">BMI</label>
+                                <input type="number" step="0.1" name="bmi" value={formData.bmi} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Heart Rate (bpm)</label>
+                                <input type="number" name="heart_rate" value={formData.heart_rate} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Systolic BP</label>
+                                <input type="number" name="blood_pressure" value={formData.blood_pressure} onChange={handleChange} className="input-field !pl-3" />
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700">Diagnosis</label>
+                                <select name="diagnosis" value={formData.diagnosis} onChange={handleChange} className="w-full select-field rounded-md">
+                                    {DIAGNOSIS_TYPES.map(d => <option key={d} value={d}>{d.replace(/_/g, ' ')}</option>)}
+                                </select>
+                            </div>
+                             <div>
+                                <label className="block text-sm font-medium text-gray-700">Treatment</label>
+                                <select name="treatment_type" value={formData.treatment_type} onChange={handleChange} className="w-full select-field rounded-md">
+                                    {TREATMENT_TYPES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}
+                                </select>
+                            </div>
+                        </div>
+                        <button type="submit" disabled={loading} className="w-full rounded-md bg-gradient-to-r from-green-500 to-teal-600 py-3 font-semibold text-white shadow-sm hover:from-green-600 hover:to-teal-700 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Predict Outcome'}
+                        </button>
+                    </form>
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+                    {result && (
+                        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="p-4 rounded-lg border-l-4 border-green-500 bg-white/50 animate-fade-in">
+                                <h4 className="font-bold text-gray-900">Recovery Probability:</h4>
+                                <p className="text-3xl font-bold text-green-600">
+                                    {(result.recovery * 100).toFixed(1)}%
+                                </p>
+                            </div>
+                            <div className="p-4 rounded-lg border-l-4 border-sky-500 bg-white/50 animate-fade-in">
+                                <h4 className="font-bold text-gray-900">Predicted Stay:</h4>
+                                <p className="text-3xl font-bold text-sky-600">
+                                    {result.stay} Days
+                                </p>
+                            </div>
+                        </div>
+                    )}
+                </DashboardCard>
+            );
+        };
+        
+        {/* --- NEW: HospitalDiseaseForecast Component (For Hospital) --- */}
+        const HospitalDiseaseForecast = ({ hospitalId }) => {
+            const [formData, setFormData] = useState({
+                disease_name: 'Influenza',
+                days_to_predict: 7
+            });
+            const [result, setResult] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [error, setError] = useState('');
+            const chartContainerRef = useRef(null);
+            const chartInstanceRef = useRef(null);
+
+            const handleChange = (e) => {
+                const { name, value } = e.target;
+                setFormData(prev => ({ ...prev, [name]: value }));
+            };
+
+            const handleSubmit = async (e) => {
+                e.preventDefault();
+                setError('');
+                setResult(null);
+                setLoading(true);
+
+                try {
+                    const payload = {
+                        ...formData,
+                        hospital_id: hospitalId
+                    };
+                    const res = await fetch(`${API_BASE_URL}/api/hosp/predict_disease_forecast`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Forecast failed');
+                    setResult(data.forecast);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+            
+            useEffect(() => {
+                if (!chartContainerRef.current || !result) return;
+                
+                if (chartInstanceRef.current) {
+                    chartInstanceRef.current.destroy();
+                }
+
+                const ctx = chartContainerRef.current.getContext('2d');
+                chartInstanceRef.current = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: result.map(d => d.date.split('T')[0]), // Format date
+                        datasets: [
+                            {
+                                label: `Predicted ${formData.disease_name} Cases`,
+                                data: result.map(d => d.predicted_cases),
+                                borderColor: 'rgb(239, 68, 68)',
+                                backgroundColor: 'rgba(239, 68, 68, 0.5)',
+                                fill: false,
+                                tension: 0.1
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            title: {
+                                display: true,
+                                text: `7-Day ${formData.disease_name} Forecast`
+                            }
+                        }
+                    }
+                });
+
+            }, [result, formData.disease_name]);
+
+            return (
+                <DashboardCard>
+                    <h3 className="font-bold text-lg text-gray-900 mb-4">Local Disease Case Forecast</h3>
+                    <form className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4" onSubmit={handleSubmit}>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700">Disease</label>
+                            <select name="disease_name" value={formData.disease_name} onChange={handleChange} className="w-full select-field rounded-md">
+                                <option value="Influenza">Influenza</option>
+                                <option value="COVID-19">COVID-19</option>
+                                <option value="Dengue">Dengue</option>
+                                <option value="Fever">Fever</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700">Days to Predict</label>
+                            <input type="number" name="days_to_predict" value={formData.days_to_predict} onChange={handleChange} className="input-field !pl-3" />
+                        </div>
+                        <button type="submit" disabled={loading} className="self-end rounded-md bg-gradient-to-r from-red-500 to-orange-500 py-3 font-semibold text-white shadow-sm hover:from-red-600 hover:to-orange-600 disabled:opacity-50">
+                            {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : 'Forecast Cases'}
+                        </button>
+                    </form>
+                    
+                    {error && <p className="text-sm text-red-600 text-center mt-4">{error}</p>}
+
+                    <div className="relative h-96">
+                        <canvas ref={chartContainerRef}></canvas>
+                    </div>
+                </DashboardCard>
+            );
+        };
+
+
+        // --- DASHBOARDS ---
+
+        // --- PublicDashboard ---
+        const PublicDashboard = ({ user, logout, navigate }) => {
+            const [activeTab, setActiveTab] = useState('home');
+            const [data, setData] = useState(null);
+            const [loading, setLoading] = useState(true);
+
+            const [isRecording, setIsRecording] = useState(false);
+            const [transcript, setTranscript] = useState('');
+            const [alertError, setAlertError] = useState('');
+            const [isSubmitting, setIsSubmitting] = useState(false);
+            const [alertSuccess, setAlertSuccess] = useState('');
+            const [alertRecommendation, setAlertRecommendation] = useState(null);
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const [recognition] = useState(() => SpeechRecognition ? new SpeechRecognition() : null);
+            const [organToRequest, setOrganToRequest] = useState('Blood');
+            const [compatibilityChecks, setCompatibilityChecks] = useState({}); 
+            const [requestType, setRequestType] = useState('blood');
+            const [specificType, setSpecificType] = useState('');
+            const [requestUrgency, setRequestUrgency] = useState('low');
+            const [requestDetails, setRequestDetails] = useState('');
+            const [clusterForm, setClusterForm] = useState({ sos_usage: '1', donations_made: '3', health_logs: '10' });
+            const [clusterResult, setClusterResult] = useState(null);
+            const [clusterLoading, setClusterLoading] = useState(false);
+            const [clusterError, setClusterError] = useState('');
+            const [forecastForm, setForecastForm] = useState({ past_donations: '5' });
+            const [forecastResult, setForecastResult] = useState(null);
+            const [forecastLoading, setForecastLoading] = useState(false);
+            const [forecastError, setForecastError] = useState('');
+
+            const fetchData = useCallback(async () => {
+                setLoading(true);
+                let dashboardData = null;
+                let donorsData = []; 
+                try {
+                    const dashboardRes = await fetch(`${API_BASE_URL}/api/dashboard/public/${user.id}/full`);
+                    if (dashboardRes.ok) {
+                        dashboardData = await dashboardRes.json();
+                    } else {
+                        console.error('Failed to fetch dashboard data');
+                    }
+                } catch (err) {
+                    console.error('Error fetching dashboard data:', err);
+                }
+                try {
+                    const donorsRes = await fetch(`${API_BASE_URL}/api/donors`);
+                    if (donorsRes.ok) {
+                        donorsData = await donorsRes.json();
+                    } else {
+                        console.error('Failed to fetch donors');
+                    }
+                } catch (err) {
+                    console.error('Error fetching donors:', err);
+                }
+                if (dashboardData) {
+                    dashboardData.allDonors = donorsData.filter(donor => donor.user_id !== user.id);
+                    setData(dashboardData); 
+                }
+                setLoading(false); 
+            }, [user.id]);
+            
+            useEffect(() => { fetchData(); }, [fetchData]);
+
+            const handleSendAlert = () => {
+                if (!transcript) { setAlertError("Please record a message before sending."); return; }
+                setAlertError(''); 
+                setAlertSuccess('');
+                setAlertRecommendation(null);
+                setIsSubmitting(true);
+                
+                const sendAlertLogic = async (locationDetails) => {
+                    try {
+                        const res = await fetch(`${API_BASE_URL}/api/alerts`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ userId: user.id, locationDetails: locationDetails, message: transcript })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.message || "Something went wrong.");
+                        
+                        setAlertSuccess(data.message);
+                        if(data.recommendation) {
+                            setAlertRecommendation(data.recommendation);
+                        }
+                        setTranscript('');
+                    } catch (err) { 
+                        setAlertError(`Error: ${err.message}`);
+                    } finally { 
+                        setIsSubmitting(false); 
+                    }
+                };
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(
+                        (position) => { sendAlertLogic(`Lat: ${position.coords.latitude}, Lng: ${position.coords.longitude}`); }, 
+                        (geoError) => { 
+                            let mockLocation = geoError.code === 1 ? "Location permission denied. Mock Location: 123 Health St, MedCity" : "Location unavailable. Mock Location: 123 Health St, MedCity";
+                            setAlertError("Could not get location. Using a fallback location.");
+                            sendAlertLogic(mockLocation);
+                        }
+                    );
+                } else {
+                    setAlertError("Geolocation is not supported. Using a fallback location.");
+                    sendAlertLogic("Geolocation not supported. Mock Location: 123 Health St, MedCity");
+                }
+            };
+            
+            const toggleRecording = () => {
+                if (!recognition) { setAlertError("Speech recognition is not supported by your browser."); return; }
+                
+                setAlertError('');
+                setAlertSuccess('');
+                setAlertRecommendation(null);
+                
+                if (isRecording) { 
+                    recognition.stop(); 
+                    setIsRecording(false); 
+                } else {
+                    setTranscript(''); 
+                    recognition.continuous = false; recognition.interimResults = false; recognition.lang = 'en-US';
+                    recognition.onresult = (event) => { setTranscript(event.results[0][0].transcript); };
+                    recognition.onerror = (event) => { setAlertError(`Speech recognition error: ${event.error}`); setIsRecording(false); };
+                    recognition.onend = () => { setIsRecording(false); };
+                    recognition.start(); setIsRecording(true);
+                }
+            };
+
+            const handleRequestSubmit = async (e) => { 
+                e.preventDefault(); 
+                if (!specificType) {
+                    alert(`Please select a specific ${requestType} type.`);
+                    return;
+                }
+                const formattedDetails = `${requestType === 'blood' ? 'Blood Type' : 'Organ'}: ${specificType}. ${requestDetails}`;
+                const payload = { 
+                    requester_id: user.id, 
+                    request_type: requestType, 
+                    details: formattedDetails, 
+                    urgency: requestUrgency 
+                }; 
+                try { 
+                    const res = await fetch(`${API_BASE_URL}/api/requests`, { 
+                        method: 'POST', 
+                        headers: { 'Content-Type': 'application/json' }, 
+                        body: JSON.stringify(payload) 
+                    }); 
+                    if(!res.ok) throw new Error("Failed to submit request."); 
+                    alert("Request submitted successfully!"); 
+                    fetchData();
+                    setRequestType('blood');
+                    setSpecificType('');
+                    setRequestUrgency('low');
+                    setRequestDetails('');
+                } catch (err) { 
+                    alert(err.message); 
+                } 
+            };
+const handleCheckCompatibility = async (donorId) => {
+                setCompatibilityChecks(prev => ({ ...prev, [donorId]: { isLoading: true } }));
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/check_compatibility`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ 
+                            requester_id: user.id, 
+                            donor_id: donorId,
+                            organ_type: organToRequest
+                        })
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || "Failed to check compatibility.");
+                    setCompatibilityChecks(prev => ({ ...prev, [donorId]: { isLoading: false, probability: data.probability } }));
+                } catch (err) {
+                    console.error(err);
+                    setCompatibilityChecks(prev => ({ ...prev, [donorId]: { isLoading: false, error: err.message } }));
+                }
+            };
+            const CompatibilityResult = ({ check }) => {
+                if (!check) return null;
+                if (check.isLoading) return <span className="text-sm text-sky-600"><i className="fas fa-spinner fa-spin"></i> Checking...</span>;
+                if (check.error) return <span className="text-sm text-red-600">Error</span>;
+                const probability = (check.probability * 100).toFixed(0);
+                const color = probability > 75 ? 'text-green-600' : probability > 40 ? 'text-yellow-600' : 'text-red-600';
+                const text = probability > 40 ? 'Match' : 'Not a Match';
+                return <span className={`text-lg font-bold ${color}`}>{probability}% {text}</span>;
+            };
+
+            const handleClusterChange = (e) => {
+                const { name, value } = e.target;
+                setClusterForm(prev => ({ ...prev, [name]: value }));
+            };
+            const handleForecastChange = (e) => {
+                const { name, value } = e.target;
+                setForecastForm(prev => ({ ...prev, [name]: value }));
+            };
+            const handleClusterSubmit = async (e) => {
+                e.preventDefault();
+                setClusterError('');
+                setClusterResult(null);
+                setClusterLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/predict_activity_cluster`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(clusterForm)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setClusterResult(data);
+                } catch (err) {
+                    setClusterError(err.message);
+                } finally {
+                    setClusterLoading(false);
+                }
+            };
+            const handleForecastSubmit = async (e) => {
+                e.preventDefault();
+                setForecastError('');
+                setForecastResult(null);
+                setForecastLoading(true);
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/predict_behavior_forecast`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(forecastForm)
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Prediction failed');
+                    setForecastResult(data);
+                } catch (err) {
+                    setForecastError(err.message);
+                } finally {
+                    setForecastLoading(false);
+                }
+            };
+
+            const renderTabContent = () => {
+                if (loading && !['ai_health', 'donations'].includes(activeTab)) return <LoadingSpinner />;
+                if (!data && !['ai_health', 'donations'].includes(activeTab)) return <p>Could not load dashboard data.</p>; 
+                
+                switch(activeTab) {
+                    case 'home': return <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
+                        <div className="lg:col-span-4 bg-red-100/70 backdrop-blur-xl border-2 border-dashed border-red-300 rounded-lg p-8 text-center space-y-4">
+                            <h2 className="text-2xl font-bold text-red-800">Emergency Zone</h2>
+                            <p className="text-red-700">Press the button and describe your emergency. Your location will be shared.</p>
+                            
+                            {alertRecommendation && (
+                                <div className="animate-fade-in bg-green-100 border-l-4 border-green-500 text-green-800 p-4 rounded-lg mb-4 text-left shadow-lg">
+                                    <p className="font-bold"><i className="fas fa-check-circle mr-2"></i>{alertSuccess}</p>
+                                    <p className="mt-2">
+                                        We recommend proceeding to **{alertRecommendation.hospital_name}**. <br />
+                                        This is the best-equipped choice for a **{alertRecommendation.emergency_type}** emergency. <br />
+                                        Estimated Arrival Time: **{alertRecommendation.eta} minutes**.
+                                    </p>
+                                </div>
+                            )}
+                            
+                            {alertSuccess && !alertRecommendation && (
+                                   <div className="animate-fade-in bg-green-100 border-l-4 border-green-500 text-green-800 p-4 rounded-lg mb-4 text-left shadow-lg">
+                                       <p className="font-bold"><i className="fas fa-check-circle mr-2"></i>{alertSuccess}</p>
+                                   </div>
+                            )}
+                            
+                            {alertError && (
+                                   <p className="text-sm text-red-600 font-bold pt-2 animate-fade-in">{alertError}</p>
+                            )}
+
+                            <button onClick={toggleRecording} className={`font-bold py-4 px-8 rounded-full shadow-lg transition-all duration-300 transform hover:scale-105 ${ isRecording ? 'bg-red-700 text-white animate-pulse' : 'bg-red-600 text-white' }`}>
+                                <i className={`fas ${isRecording ? 'fa-stop-circle' : 'fa-microphone-alt'} fa-lg mr-3`}></i>
+                                {isRecording ? 'Recording... Tap to Stop' : 'Tap to Speak'}
+                            </button>
+                            
+                            {transcript && !isRecording && (
+                                <div className="animate-fade-in space-y-4 pt-4">
+                                    <p className="text-gray-700 font-semibold">Your message:</p>
+                                    <blockquote className="text-lg text-gray-900 italic p-3 bg-white/50 rounded-lg">"{transcript}"</blockquote>
+                                    <button onClick={handleSendAlert} disabled={isSubmitting} className="w-full max-w-xs mx-auto bg-green-600 text-white font-bold py-3 px-6 rounded-lg shadow-lg hover:bg-green-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed">
+                                        {isSubmitting ? <i className="fas fa-spinner fa-spin mr-2"></i> : <i className="fas fa-check-circle mr-2"></i>}
+                                        {isSubmitting ? 'Sending...' : 'Confirm & Send Alert'}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                        <div className="lg:col-span-4">
+                            <HospitalMap />
+                        </div>
+                    </div>;
+                    
+                    case 'ai_health': 
+                        return <HealthRiskCalculator />;
+                    
+                    case 'requests': return <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <DashboardCard>
+                            <h3 className="font-bold text-lg mb-4">Make a New Request</h3>
+                            <form className="space-y-4" onSubmit={handleRequestSubmit}>
+                                <select name="request_type" value={requestType} onChange={(e) => { setRequestType(e.target.value); setSpecificType(''); }} className="w-full select-field rounded-md">
+                                    <option value="blood">Blood</option>
+                                    <option value="organ">Organ</option>
+                                </select>
+                                {requestType === 'blood' && (
+                                    <select name="specific_type" value={specificType} onChange={(e) => setSpecificType(e.target.value)} className="w-full select-field rounded-md" required>
+                                        <option value="">Select Blood Type</option>
+                                        {BLOOD_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                                    </select>
+                                )}
+                                {requestType === 'organ' && (
+                                    <select name="specific_type" value={specificType} onChange={(e) => setSpecificType(e.target.value)} className="w-full select-field rounded-md" required>
+                                        <option value="">Select Organ Type</option>
+                                        {ORGAN_TYPES.map(type => <option key={type} value={type}>{type}</option>)}
+                                    </select>
+                                )}
+                                <select name="urgency" value={requestUrgency} onChange={(e) => setRequestUrgency(e.target.value)} className="w-full select-field rounded-md">
+                                    <option value="low">Low</option>
+                                    <option value="medium">Medium</option>
+                                    <option value="high">High</option>
+                                </select>
+                                <textarea name="details" placeholder="Add any other details..." value={requestDetails} onChange={(e) => setRequestDetails(e.target.value)} className="w-full input-field !pl-3" rows="3"></textarea>
+                                <button type="submit" className="w-full rounded-md bg-gradient-to-r from-sky-500 to-violet-500 py-2 font-semibold text-white shadow-sm">Submit</button>
+                            </form>
+                        </DashboardCard>
+                        <DashboardCard>
+                            <h3 className="font-bold text-lg mb-4">My Request History</h3>
+                            <div className="space-y-3 max-h-64 overflow-y-auto">
+                                {data && data.resourceRequests.map(r => 
+                                    <div key={r.id} className="text-sm flex justify-between items-center">
+                                        <div>
+                                            <p><b>{r.request_type.charAt(0).toUpperCase() + r.request_type.slice(1)} Request</b></p>
+                                            <p className="text-gray-600 text-xs mt-1">{r.details}</p>
+                                        </div>
+                                        <StatusPill text={r.status} color={r.status === 'pending' ? 'yellow' : 'green'} />
+                                    </div>
+                                )}
+                            </div>
+                        </DashboardCard>
+                    </div>;
+                    
+                    case 'find_donors': return <DashboardCard><div className="flex flex-col sm:flex-row justify-between sm:items-center mb-4 gap-4"><h3 className="font-bold text-lg text-gray-900">Find Compatible Donors</h3><div className="flex items-center gap-2"><label className="text-sm font-medium text-gray-700">Requesting:</label><select value={organToRequest} onChange={(e) => setOrganToRequest(e.target.value)} className="w-full sm:w-auto select-field rounded-md"><option value="Blood">Blood</option><option value="Kidney">Kidney</option><option value="Liver">Liver</option><option value="Heart">Heart</option><option value="Lung">Lung</option></select></div></div><div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">{data && data.allDonors && data.allDonors.length > 0 ? data.allDonors.map(donor => (<div key={donor.user_id} className="bg-white/80 p-4 rounded-lg shadow-md border border-white/50 space-y-3"><div className="flex justify-between items-center"><h4 className="font-bold text-gray-800">{donor.name}</h4><span className="text-xs font-semibold px-2 py-1 bg-sky-100 text-sky-800 rounded-full">{donor.location || 'Unknown location'}</span></div><div className="text-sm space-y-1 text-gray-600"><p><b>Blood:</b> {donor.blood_group}</p><p><b>Age:</b> {donor.age}</p><p><b>Gender:</b> {donor.gender}</p><p><b>Organs:</b> {donor.organ_donor ? 'Yes' : 'No'}</p></div><div className="flex justify-between items-center pt-3 border-t border-gray-200"><CompatibilityResult check={compatibilityChecks[donor.user_id]} /><button onClick={() => handleCheckCompatibility(donor.user_id)} disabled={compatibilityChecks[donor.user_id]?.isLoading} className="bg-sky-600 text-white px-3 py-1 rounded-md text-sm font-semibold hover:bg-sky-700 disabled:opacity-50"><i className="fas fa-flask mr-1"></i> Check</button></div></div>)) : <p className="text-gray-500 col-span-3 text-center">No other donors found (or failed to load).</p>}</div></DashboardCard>;
+                    
+                    case 'records': return <DashboardCard><h3 className="font-bold text-lg mb-4">My Health Records</h3><div className="overflow-x-auto"><table className="w-full table-auto text-sm"><thead><tr><th>Record Type</th><th>Description</th><th>Date</th></tr></thead><tbody>{data && data.healthRecords.map(r => <tr key={r.id}><td>{r.record_type}</td><td>{r.description}</td><td>{new Date(r.uploaded_at).toLocaleDateString()}</td></tr>)}</tbody></table></div></DashboardCard>;
+                    
+                    case 'donations':
+                        const donationChartData = [
+                            { label: 'Blood', value: data ? data.donationHistory.filter(d => d.donation_type.toLowerCase() === 'blood').length : 0 },
+                            { label: 'Organ', value: data ? data.donationHistory.filter(d => d.donation_type.toLowerCase() === 'organ').length : 0 },
+                            { label: 'Other', value: data ? data.donationHistory.filter(d => d.donation_type.toLowerCase() !== 'blood' && d.donation_type.toLowerCase() !== 'organ').length : 0 }
+                        ].filter(d => d.value > 0);
+
+                        return (
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <div className="space-y-6">
+                                    <DashboardCard>
+                                        <h3 className="font-bold text-lg mb-4">My Donation History</h3>
+                                        <div className="overflow-x-auto max-h-96">
+                                            <table className="w-full table-auto text-sm">
+                                                <thead><tr><th>Type</th><th>Hospital</th><th>Date</th></tr></thead>
+                                                <tbody>
+                                                    {data && data.donationHistory.length > 0 ? data.donationHistory.map(d => 
+                                                        <tr key={d.id}><td>{d.donation_type}</td><td>{d.hospital_name}</td><td>{new Date(d.donation_date).toLocaleDateString()}</td></tr>
+                                                    ) : 
+                                                        <tr><td colSpan="3" className="text-center text-gray-500 py-4">No donation history found.</td></tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </DashboardCard>
+
+                                    {data && data.donationHistory.length > 0 && (
+                                        <SimpleBarChart data={donationChartData} title="Donations by Type" barColorClass="bg-green-500" />
+                                    )}
+                                </div>
+                                
+                                <div className="space-y-6">
+                                    <DashboardCard>
+                                        <h3 className="font-bold text-lg text-gray-900 mb-4">Your Activity Profile</h3>
+                                        <p className="text-sm text-gray-600 mb-6">
+                                            Based on your site activity, our AI groups your profile to help us understand user needs.
+                                        </p>
+                                        <form className="space-y-4" onSubmit={handleClusterSubmit}>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700">SOS Alerts Sent (Total)</label>
+                                                <input type="number" name="sos_usage" value={clusterForm.sos_usage} onChange={handleClusterChange} className="input-field !pl-3" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700">Donations Made (Total)</label>
+                                                <input type="number" name="donations_made" value={clusterForm.donations_made} onChange={handleClusterChange} className="input-field !pl-3" />
+                                            </div>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700">Health Logs (e.g., risk checks)</label>
+                                                <input type="number" name="health_logs" value={clusterForm.health_logs} onChange={handleClusterChange} className="input-field !pl-3" />
+                                            </div>
+                                            <button type="submit" disabled={clusterLoading} className="w-full rounded-md bg-gradient-to-r from-sky-500 to-violet-500 py-2 font-semibold text-white shadow-sm disabled:opacity-50">
+                                                {clusterLoading ? <i className="fas fa-spinner fa-spin"></i> : 'Find My Profile'}
+                                            </button>
+                                        </form>
+                                        {clusterError && <p className="text-sm text-red-600 text-center mt-4">{clusterError}</p>}
+                                        {clusterResult && (
+                                            <div className="mt-6 p-4 rounded-lg border-l-4 border-sky-500 bg-white/50 animate-fade-in">
+                                                <h4 className="font-bold text-gray-900">AI Profile Result:</h4>
+                                                <p className="text-2xl font-bold text-sky-600">
+                                                    {clusterResult.cluster_label} User
+                                                </p>
+                                            </div>
+                                        )}
+                                    </DashboardCard>
+                                    
+                                    <DashboardCard>
+                                        <h3 className="font-bold text-lg text-gray-900 mb-4">Donation Forecast</h3>
+                                        <p className="text-sm text-gray-600 mb-6">
+                                            Our AI's forecast for your donation activity in the next period, based on your history.
+                                        </p>
+                                        <form className="space-y-4" onSubmit={handleForecastSubmit}>
+                                            <div>
+                                                <label className="block text-sm font-medium text-gray-700">Donations in Last 3 Months</label>
+                                                <input type="number" name="past_donations" value={forecastForm.past_donations} onChange={handleForecastChange} className="input-field !pl-3" />
+                                            </div>
+                                            <button type="submit" disabled={forecastLoading} className="w-full rounded-md bg-gradient-to-r from-green-500 to-emerald-600 py-2 font-semibold text-white shadow-sm disabled:opacity-50">
+                                                {forecastLoading ? <i className="fas fa-spinner fa-spin"></i> : 'Forecast Activity'}
+                                            </button>
+                                        </form>
+                                        {forecastError && <p className="text-sm text-red-600 text-center mt-4">{forecastError}</p>}
+                                        {forecastResult && (
+                                            <div className="mt-6 p-4 rounded-lg border-l-4 border-green-500 bg-white/50 animate-fade-in">
+                                                <h4 className="font-bold text-gray-900">AI Forecast Result:</h4>
+                                                <p className="text-lg text-gray-800">
+                                                    Predicted donations for next period: 
+                                                    <span className="text-2xl font-bold text-green-600 ml-2">
+                                                        {forecastResult.forecasted_donations_next_period}
+                                                    </span>
+                                                </p>
+                                            </div>
+                                        )}
+                                    </DashboardCard>
+                                </div>
+                            </div>
+                        );
+                    
+                    default: return null;
+                }
+            };
+            
+            return (<DashboardLayout user={user} logout={logout} navigate={navigate} title="User Dashboard"><div className="animate-fade-in"><DashboardCard className="mb-6"><div className="flex flex-wrap space-x-1 sm:space-x-2 p-1 bg-sky-100/50 rounded-xl">
+                <TabButton label="Home" icon="fa-home" isActive={activeTab === 'home'} onClick={() => setActiveTab('home')} />
+                <TabButton label="AI Health" icon="fa-brain" isActive={activeTab === 'ai_health'} onClick={() => setActiveTab('ai_health')} />
+                <TabButton label="Find Donors" icon="fa-search" isActive={activeTab === 'find_donors'} onClick={() => setActiveTab('find_donors')} />
+                <TabButton label="Requests" icon="fa-hand-holding-medical" isActive={activeTab === 'requests'} onClick={() => setActiveTab('requests')} />
+                <TabButton label="Records" icon="fa-file-medical" isActive={activeTab === 'records'} onClick={() => setActiveTab('records')} />
+                <TabButton label="Donations" icon="fa-gift" isActive={activeTab === 'donations'} onClick={() => setActiveTab('donations')} />
+            </div></DashboardCard>{renderTabContent()}</div></DashboardLayout>);
+        };
+        
+        // --- UPDATED: HospitalDashboard ---
+        const HospitalDashboard = ({ user, logout, navigate }) => { 
+            const [activeTab, setActiveTab] = useState('overview'); 
+            const [data, setData] = useState(null);
+            const [loading, setLoading] = useState(true);
+            
+            const fetchData = useCallback(async () => {
+                setLoading(true);
+                if (!user.hospitalId) {
+                    console.error("User object is missing hospitalId. Cannot fetch data.");
+                    setLoading(false);
+                    return; 
+                }
+                try {
+                    const res = await fetch(`${API_BASE_URL}/api/dashboard/hospital/${user.hospitalId}/full`);
+                    if(res.ok) {
+                        setData(await res.json());
+                    } else {
+                        throw new Error('Failed to fetch hospital dashboard data');
+                    }
+                } catch (err) {
+                    console.error(err);
+                } finally {
+                    setLoading(false);
+                }
+            }, [user.hospitalId]);
+
+            useEffect(() => {
+                fetchData();
+            }, [fetchData, activeTab]);
+
+            const BloodBank = ({ inventory }) => { const bloodItems = inventory.filter(i => i.item_type === 'blood_unit'); return <DashboardCard><h3 className="font-bold text-lg text-gray-900 mb-4">Blood Bank Inventory</h3><div className="space-y-3">{bloodItems.map(i => { const level = (i.quantity / 100) * 100; return (<div key={i.item_name}><div className="flex justify-between text-sm font-medium mb-1"><p>{i.item_name}</p><p>{i.quantity} units</p></div><ProgressBar value={level} colorClass={level < 25 ? 'bg-red-500' : level < 50 ? 'bg-yellow-500' : 'bg-green-500'} /></div>)})}</div></DashboardCard>};
+            const Communications = ({ messages }) => { return <DashboardCard><h3 className="font-bold text-lg text-gray-900 mb-4">Communications Hub</h3><div className="space-y-2 max-h-96 overflow-y-auto">{messages.map(m => (<div key={m.id} className="p-3 bg-white/80 rounded-lg"> <p className="text-sm font-bold">{m.subject}</p><p className="text-xs text-gray-500">From: {m.sender_name}</p><p className="text-sm mt-1">{m.message}</p></div>))}</div></DashboardCard>};
+            
+            const renderTabContent = () => {
+                if (loading) return <LoadingSpinner />;
+                if (!data) return <p>Could not load dashboard data.</p>;
+                
+                switch(activeTab) {
+                    case 'overview': return <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"><StatCard title="ER Capacity" value={`${data.status.er_capacity_percentage || 0}%`} icon="fa-users" color="text-orange-500" /><StatCard title="Pending Alerts" value={data.alerts.length} icon="fa-bell" color="text-red-500" /><DashboardCard className="lg:col-span-2"><h3 className="font-bold text-lg text-gray-900 mb-2">Bed Availability</h3><div className="flex justify-around"><div className="text-center"><p className="text-2xl font-bold">{data.status.icu_beds_available || 0}</p><p className="text-sm text-gray-600">ICU Beds Free</p></div><div className="text-center"><p className="text-2xl font-bold">{data.status.general_beds_available || 0}</p><p className="text-sm text-gray-600">General Beds Free</p></div></div></DashboardCard><DashboardCard className="lg:col-span-4"><h3 className="font-bold text-lg text-gray-900 mb-4"><i className="fas fa-lightbulb mr-2 text-yellow-500"></i>Quick AI Insights</h3><div className="flex flex-col sm:flex-row gap-4"><p className="flex-1"><b>Patient Inflow:</b> Predicts <b className="text-xl">{data.aiPredictions?.patient_inflow?.prediction} patients</b> in the next {data.aiPredictions?.patient_inflow?.time}.</p><p className="flex-1"><b>Resource Suggestion:</b> <b className="text-lg">{data.aiPredictions?.resource_suggestion?.action}</b> for <b className="text-lg">{data.aiPredictions?.resource_suggestion?.item}</b>.</p></div></DashboardCard></div>;
+                    case 'alerts': return <DashboardCard><div className="flex justify-between items-center mb-4"><h3 className="font-bold text-xl text-red-600"><i className="fas fa-triangle-exclamation mr-2"></i>Incoming Emergency Alerts</h3><button onClick={fetchData} className="text-sm text-sky-600 hover:text-sky-800"><i className="fas fa-sync"></i> Refresh</button></div><div className="space-y-3">{data.alerts.length > 0 ? data.alerts.map(a => (<div key={a.id} className="p-4 rounded-lg bg-red-100/80 flex flex-wrap items-center justify-between"><div><p className="font-bold text-red-800">{a.user_name} - <span className="font-normal">{a.location_details}</span></p><p className="text-sm text-red-700">{new Date(a.created_at).toLocaleString()}</p></div><div className="flex gap-2 mt-2 sm:mt-0"><button className="bg-sky-600 text-white px-3 py-1 rounded-md text-sm hover:bg-sky-700">Dispatch</button><button className="bg-gray-200 text-gray-700 px-3 py-1 rounded-md text-sm hover:bg-gray-300">Resolve</button></div></div>)) : <p className="text-gray-500 text-center py-4">No pending emergency alerts.</p>}</div></DashboardCard>;
+                    
+                    case 'ai_analytics': 
+                        const bedForecastData = data ? data.aiPredictions?.bed_occupancy_forecast : null;
+                        const diseaseHotspotData = data ? data.aiPredictions?.disease_hotspot : null;
+
+                        return (
+                            <div className="space-y-6">
+                                <HospitalDiseaseForecast hospitalId={user.hospitalId} />
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                    <HospitalPatientSeverityPredictor />
+                                    <AmbulanceETAPredictor hospitalName={user.hospital_name} />
+                                    <BedForecastPredictor hospitalId={user.hospitalId} />
+                                    <StaffAllocator />
+                                </div>
+                                <DonorMatcher />
+                                <HospitalPerformanceAnalyzer />
+                                <PatientOutcomePredictor />
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                    {bedForecastData && <SimpleBarChart title="AI Bed Occupancy Forecast" data={bedForecastData.forecast.map(f => ({ label: f.hour, value: f.beds }))} />}
+                                    {diseaseHotspotData && <DashboardCard><h3 className="font-bold text-lg text-gray-900 mb-4">AI Disease Hotspot Detection</h3><div className="space-y-3">{diseaseHotspotData.hotspots.map(h => (<div key={h.location} className="p-3 rounded-lg border-l-4 bg-white/50 border-orange-500"><p className="font-bold text-gray-800">{h.location}: <span className="font-semibold text-orange-600">{h.disease}</span> ({h.risk_level} Risk)</p></div>))}</div></DashboardCard>}
+                                </div>
+                            </div>
+                        );
+                    
+                    case 'management': return <div className="grid grid-cols-1 lg:grid-cols-2 gap-6"><BloodBank inventory={data.inventory} /><DashboardCard><h3 className="font-bold text-lg text-gray-900 mb-4">Staff Roster</h3><div><h4 className="font-semibold text-gray-800 mb-2">On Duty</h4><div className="space-y-2">{data.staffRoster.onDuty.map(s => <div className="flex justify-between text-sm" key={s.name}><span>{s.name} <i className="text-xs text-gray-500">({s.role})</i></span> <StatusPill text={s.status} color={s.status === 'Available' ? 'green' : 'yellow'} /></div>)}</div><h4 className="font-semibold text-gray-800 mt-4 mb-2">On Call</h4><div className="space-y-2">{data.staffRoster.onCall.map(s => <div className="flex justify-between text-sm" key={s.name}><span>{s.name} <i className="text-xs text-gray-500">({s.role})</i></span></div>)}</div></div></DashboardCard></div>;
+                    case 'comms': return <Communications messages={data.communications} />;
+                    default: return null;
+                }
+            };
+
+            return (<DashboardLayout user={user} logout={logout} navigate={navigate} title={user.hospital_name}><div className="animate-fade-in"><DashboardCard className="mb-6"><div className="flex flex-wrap space-x-1 sm:space-x-2 p-1 bg-sky-100/50 rounded-xl"><TabButton label="Overview" icon="fa-tachometer-alt" isActive={activeTab === 'overview'} onClick={() => setActiveTab('overview')} /><TabButton label="Alerts" icon="fa-triangle-exclamation" isActive={activeTab === 'alerts'} onClick={() => setActiveTab('alerts')} /><TabButton label="AI Analytics" icon="fa-brain" isActive={activeTab === 'ai_analytics'} onClick={() => setActiveTab('ai_analytics')} /><TabButton label="Management" icon="fa-sitemap" isActive={activeTab === 'management'} onClick={() => setActiveTab('management')} /><TabButton label="Comms" icon="fa-comments" isActive={activeTab === 'comms'} onClick={() => setActiveTab('comms')} /></div></DashboardCard>{renderTabContent()}</div></DashboardLayout>);
+        };
+
+        // --- GovernmentDashboard (Unaltered) ---
+        const GovernmentDashboard = ({ user, logout, navigate }) => { 
+            const [activeTab, setActiveTab] = useState('overview');
+            const [data, setData] = useState(null);
+            const [loading, setLoading] = useState(true);
+
+            const [pieChartData, setPieChartData] = useState(null);
+            const chartInstanceRef = useRef(null);
+            const chartContainerRef = useRef(null);
+
+            const fetchData = useCallback(async () => { setLoading(true); try { const res = await fetch(`${API_BASE_URL}/api/dashboard/government/${user.jurisdiction}/full`); if (res.ok) setData(await res.json()); else throw new Error('Failed to fetch data'); } catch (err) { console.error(err); } finally { setLoading(false); } }, [user.jurisdiction]);
+            
+            const fetchPieData = useCallback(async () => {
+                 try { 
+                    const res = await fetch(`${API_BASE_URL}/api/gov/analytics/emergency_distribution`); 
+                    if (res.ok) setPieChartData(await res.json()); 
+                    else throw new Error('Failed to fetch pie chart data'); 
+                } catch (err) { console.error(err); }
+            }, []);
+
+            useEffect(() => { 
+                if (activeTab === 'overview') {
+                    fetchData(); 
+                    fetchPieData();
+                } else if (activeTab === 'users' || activeTab === 'resources') {
+                    fetchData();
+                }
+            }, [fetchData, fetchPieData, activeTab]);
+            
+            const handleVerify = async (userIdToVerify) => { if (!confirm("Are you sure you want to verify this hospital?")) return; try { const res = await fetch(`${API_BASE_URL}/api/users/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hospitalUserId: userIdToVerify }) }); if (!res.ok) throw new Error((await res.json()).message); alert("User verified successfully!"); fetchData(); } catch (err) { alert(`Verification failed: ${err.message}`); } };
+            
+            useEffect(() => {
+                if (!chartContainerRef.current || !pieChartData) return;
+                
+                if (chartInstanceRef.current) {
+                    chartInstanceRef.current.destroy();
+                }
+
+                const ctx = chartContainerRef.current.getContext('2d');
+                chartInstanceRef.current = new Chart(ctx, {
+                    type: 'pie',
+                    data: {
+                        labels: pieChartData.map(d => d.label),
+                        datasets: [{
+                            label: 'Emergency Count',
+                            data: pieChartData.map(d => d.value),
+                            backgroundColor: [
+                                'rgba(239, 68, 68, 0.7)', // red
+                                'rgba(249, 115, 22, 0.7)', // orange
+                                'rgba(234, 179, 8, 0.7)', // yellow
+                                'rgba(59, 130, 246, 0.7)', // blue
+                                'rgba(139, 92, 246, 0.7)' // violet
+                            ],
+                            borderColor: '#ffffff',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                            }
+                        }
+                    }
+                });
+
+            }, [pieChartData]);
+            
+            const renderTabContent = () => {
+                if (loading && !['live_map', 'ai_analytics', 'resources'].includes(activeTab)) return <LoadingSpinner />;
+                if (!data && !['live_map', 'ai_analytics', 'resources', 'overview'].includes(activeTab)) return <p>Could not load dashboard data.</p>;
+                
+                switch(activeTab) {
+                    case 'overview': return (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <StatCard title="Jurisdiction" value={data ? data.regionalStats.jurisdiction : '...'} icon="fa-map-location-dot" color="text-gray-500" /> 
+                            <StatCard title="Verified Hospitals" value={data ? data.regionalStats.totalHospitals : '...'} icon="fa-hospital" color="text-blue-500" /> 
+                            <StatCard title="Avg. Bed Occupancy" value={data ? `${data.regionalStats.avgBedOccupancy}%` : '...'} icon="fa-bed-pulse" color="text-orange-500" /> 
+                            <StatCard title="Active Alerts" value={data ? data.regionalStats.activeAlerts : '...'} icon="fa-triangle-exclamation" color="text-red-500" />
+                            <DashboardCard className="lg:col-span-4">
+                                <h3 className="font-bold text-lg text-gray-900 mb-4">Emergency Distribution by Type</h3>
+                                <div className="relative h-96">
+                                    <canvas ref={chartContainerRef}></canvas>
+                                </div>
+                            </DashboardCard>
+                        </div>
+                    );
+                    
+                    case 'live_map': 
+                        return <EmergencyHotspotMap />;
+
+                    case 'ai_analytics': 
+                        return (
+                            <div className="space-y-6">
+                                <OutbreakForecast />
+                                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                                    <div className="lg:col-span-1 space-y-6">
+                                        <AllocationPredictor />
+                                        <AnomalyDetector />
+                                    </div>
+                                    <div className="lg:col-span-2">
+                                        <EmergencySeverityPredictor />
+                                    </div>
+                                </div>
+                                <div className="lg:col-span-3">
+                                    <PolicyAdvisor />
+                                </div>
+                            </div>
+                        );
+                    
+                    case 'resources': 
+                        return (
+                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                <div>
+                                    <DashboardCard>
+                                        <h3 className="font-bold text-lg text-gray-900 mb-4">Regional Resource Allocation</h3>
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full table-auto text-sm">
+                                                <thead><tr><th>Hospital</th><th>Critical Item</th><th>Stock Level</th></tr></thead>
+                                                <tbody>
+                                                    {data && data.resourceData.map(r => 
+                                                        <tr key={r.hospital}><td>{r.hospital}</td><td>{r.item}</td><td><ProgressBar value={r.level} colorClass={r.level < 25 ? 'bg-red-500' : r.level < 50 ? 'bg-yellow-500' : 'bg-green-500'} /></td></tr>
+                                                    )}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </DashboardCard>
+                                </div>
+                                <div>
+                                    <AvailabilityPredictor />
+                                </div>
+                             </div>
+                        );
+                        
+                    case 'users': return <DashboardCard><h3 className="font-bold text-lg text-gray-900 mb-4">Unverified Hospital Accounts</h3><div className="overflow-x-auto"><table className="w-full table-auto text-sm"><thead><tr><th>Hospital Name</th><th>Contact Person</th><th>Email</th><th>Reg. ID</th><th>Action</th></tr></thead><tbody>{data && data.unverifiedHospitals.length > 0 ? data.unverifiedHospitals.map(h => (<tr key={h.user_id}><td>{h.hospital_name}</td><td>{h.name}</td><td>{h.email}</td><td>{h.registration_id}</td><td><button onClick={() => handleVerify(h.user_id)} className="bg-green-600 text-white px-3 py-1 rounded-md text-xs hover:bg-green-700">Verify</button></td></tr>)) : <tr><td colSpan="5" className="text-center text-gray-500 py-4">No hospitals awaiting verification.</td></tr>}</tbody></table></div></DashboardCard>;
+                    default: return null;
+                }
+            };
+
+            return (<DashboardLayout user={user} logout={logout} navigate={navigate} title={user.department}><div className="animate-fade-in"><DashboardCard className="mb-6"><div className="flex flex-wrap space-x-1 sm:space-x-2 p-1 bg-sky-100/50 rounded-xl"><TabButton label="Overview" icon="fa-tachometer-alt" isActive={activeTab === 'overview'} onClick={() => setActiveTab('overview')} /><TabButton label="Live Map" icon="fa-satellite-dish" isActive={activeTab === 'live_map'} onClick={() => setActiveTab('live_map')} /><TabButton label="AI Analytics" icon="fa-brain" isActive={activeTab === 'ai_analytics'} onClick={() => setActiveTab('ai_analytics')} /><TabButton label="Resources" icon="fa-truck" isActive={activeTab === 'resources'} onClick={() => setActiveTab('resources')} /><TabButton label="User Mgmt" icon="fa-users-cog" isActive={activeTab === 'users'} onClick={() => setActiveTab('users')} /></div></DashboardCard>{renderTabContent()}</div></DashboardLayout>);
+        };
+        
+        ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+    </script>
+</body>
+</html>
